@@ -3,6 +3,7 @@
 import { usePrice } from '@/hooks/use-price';
 import { TESTNET4_CONFIG } from '@zkusd/config';
 import { useMemo } from 'react';
+import { EXPLORER_CONTRACTS } from '../constants';
 import type { ProtocolStats } from '../types';
 
 export function useProtocolStats() {
@@ -17,7 +18,7 @@ export function useProtocolStats() {
       activeVaults: ps?.activeVaultCount ?? 0,
       baseRateBps: ps?.baseRate ?? 50,
       lastFeeBlock: ps?.lastFeeUpdateBlock ?? 0,
-      contractsDeployed: 4,
+      contractsDeployed: EXPLORER_CONTRACTS.length,
     };
   }, []);
 

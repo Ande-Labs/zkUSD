@@ -1,4 +1,4 @@
-import { TESTNET4_CONFIG } from '@zkusd/config';
+import { TESTNET4_CONFIG, TESTNET4_FIRST_MINT_TX, TESTNET4_SET_MINTER_TX } from '@zkusd/config';
 import type { ExplorerContract, ExplorerTx } from './types';
 
 /** Protocol output address for state UTXOs */
@@ -8,7 +8,7 @@ export const PROTOCOL_OUTPUT_ADDRESS = TESTNET4_CONFIG.addresses.outputAddress;
 export const EXPLORER_BASE_URL = TESTNET4_CONFIG.explorerUrl;
 
 /** First successful mint transaction */
-export const FIRST_MINT_TX = 'f5a19de4e1297fd681711b912c61dc5514aea2676aafce4737b377267ef6167d';
+export const FIRST_MINT_TX = TESTNET4_FIRST_MINT_TX;
 
 /** Deployed contracts with metadata for explorer display */
 export const EXPLORER_CONTRACTS: ExplorerContract[] = [
@@ -77,13 +77,13 @@ export const PROTOCOL_TRANSACTIONS: ExplorerTx[] = [
     label: 'Deploy Stability Pool V5',
   },
   {
-    txid: '5f0e8aa6b39ae268c743bf6216e299533612344dc1daecdcf98dc7eae726d48d',
+    txid: TESTNET4_SET_MINTER_TX,
     type: 'set-minter',
     label: 'Authorize VaultManager as Token Minter',
   },
   {
     txid: FIRST_MINT_TX,
     type: 'mint',
-    label: 'First zkUSD Mint (10 zkUSD)',
+    label: 'First zkUSD Mint',
   },
 ];

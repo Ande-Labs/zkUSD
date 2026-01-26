@@ -1,12 +1,13 @@
 // zkUSD Client - Main entry point for SDK
 
-import type { Network, DeploymentConfig, NetworkConfig } from '@zkusd/types';
-import { TESTNET4_CONFIG } from '@zkusd/config';
-import { VaultService } from './vault';
+import { getNetworkConfig, isNetworkReady } from '@zkusd/config';
+import type { NetworkId } from '@zkusd/config';
+import type { DeploymentConfig, Network, NetworkConfig } from '@zkusd/types';
 import { OracleService } from './oracle';
-import { StabilityPoolService } from './stability-pool';
 import { BitcoinApiService, ProverService } from './services';
-import type { Spell, ProveRequest, ProveResponse, Utxo, FeeEstimates } from './services';
+import type { FeeEstimates, ProveRequest, ProveResponse, Spell, Utxo } from './services';
+import { StabilityPoolService } from './stability-pool';
+import { VaultService } from './vault';
 
 export interface ZkUsdClientConfig {
   network: Network;
@@ -80,62 +81,69 @@ export class ZkUsdClient {
   }
 
   /**
-   * Load deployment config for current network
+   * Load deployment config for current network.
+   * Uses the centralized config from @zkusd/config.
    */
   async getDeploymentConfig(): Promise<DeploymentConfig> {
     if (this.deploymentConfig) {
       return this.deploymentConfig;
     }
 
-    // Load from config package based on network
-    switch (this.network) {
-      case 'testnet4':
-        this.deploymentConfig = {
-          network: TESTNET4_CONFIG.network,
-          contracts: {
-            priceOracle: {
-              appId: TESTNET4_CONFIG.contracts.priceOracle.appId,
-              vk: TESTNET4_CONFIG.contracts.priceOracle.vk,
-              appRef: TESTNET4_CONFIG.contracts.priceOracle.appRef,
-              wasmPath: TESTNET4_CONFIG.contracts.priceOracle.wasmPath,
-              stateUtxo: TESTNET4_CONFIG.contracts.priceOracle.stateUtxo,
-            },
-            zkusdToken: {
-              appId: TESTNET4_CONFIG.contracts.zkusdToken.appId,
-              vk: TESTNET4_CONFIG.contracts.zkusdToken.vk,
-              appRef: TESTNET4_CONFIG.contracts.zkusdToken.appRef,
-              wasmPath: TESTNET4_CONFIG.contracts.zkusdToken.wasmPath,
-              stateUtxo: TESTNET4_CONFIG.contracts.zkusdToken.stateUtxo,
-            },
-            vaultManager: {
-              appId: TESTNET4_CONFIG.contracts.vaultManager.appId,
-              vk: TESTNET4_CONFIG.contracts.vaultManager.vk,
-              appRef: TESTNET4_CONFIG.contracts.vaultManager.appRef,
-              wasmPath: TESTNET4_CONFIG.contracts.vaultManager.wasmPath,
-              stateUtxo: TESTNET4_CONFIG.contracts.vaultManager.stateUtxo,
-            },
-            stabilityPool: {
-              appId: TESTNET4_CONFIG.contracts.stabilityPool.appId,
-              vk: TESTNET4_CONFIG.contracts.stabilityPool.vk,
-              appRef: TESTNET4_CONFIG.contracts.stabilityPool.appRef,
-              wasmPath: TESTNET4_CONFIG.contracts.stabilityPool.wasmPath,
-              stateUtxo: TESTNET4_CONFIG.contracts.stabilityPool.stateUtxo,
-            },
-          },
-          addresses: {
-            admin: TESTNET4_CONFIG.addresses.admin,
-            outputAddress: TESTNET4_CONFIG.addresses.outputAddress,
-          },
-          protocolState: TESTNET4_CONFIG.protocolState,
-        };
-        break;
-
-      case 'mainnet':
-        throw new Error('Mainnet deployment not yet available');
-
-      default:
-        throw new Error(`Unknown network: ${this.network}`);
+    // Only testnet4 and mainnet have deployment configs
+    const networkId = this.network as string;
+    if (networkId !== 'testnet4' && networkId !== 'mainnet') {
+      throw new Error(`No deployment config available for network: ${this.network}`);
     }
+
+    const configNetworkId = networkId as NetworkId;
+
+    // For mainnet, validate that contracts are actually deployed
+    if (configNetworkId === 'mainnet' && !isNetworkReady(configNetworkId)) {
+      throw new Error(
+        'Mainnet deployment not yet available. All contracts must be deployed and confirmed before use.'
+      );
+    }
+
+    const networkConfig = getNetworkConfig(configNetworkId);
+
+    this.deploymentConfig = {
+      network: networkConfig.network,
+      contracts: {
+        priceOracle: {
+          appId: networkConfig.contracts.priceOracle.appId,
+          vk: networkConfig.contracts.priceOracle.vk,
+          appRef: networkConfig.contracts.priceOracle.appRef,
+          wasmPath: networkConfig.contracts.priceOracle.wasmPath,
+          stateUtxo: networkConfig.contracts.priceOracle.stateUtxo,
+        },
+        zkusdToken: {
+          appId: networkConfig.contracts.zkusdToken.appId,
+          vk: networkConfig.contracts.zkusdToken.vk,
+          appRef: networkConfig.contracts.zkusdToken.appRef,
+          wasmPath: networkConfig.contracts.zkusdToken.wasmPath,
+          stateUtxo: networkConfig.contracts.zkusdToken.stateUtxo,
+        },
+        vaultManager: {
+          appId: networkConfig.contracts.vaultManager.appId,
+          vk: networkConfig.contracts.vaultManager.vk,
+          appRef: networkConfig.contracts.vaultManager.appRef,
+          wasmPath: networkConfig.contracts.vaultManager.wasmPath,
+          stateUtxo: networkConfig.contracts.vaultManager.stateUtxo,
+        },
+        stabilityPool: {
+          appId: networkConfig.contracts.stabilityPool.appId,
+          vk: networkConfig.contracts.stabilityPool.vk,
+          appRef: networkConfig.contracts.stabilityPool.appRef,
+          wasmPath: networkConfig.contracts.stabilityPool.wasmPath,
+          stateUtxo: networkConfig.contracts.stabilityPool.stateUtxo,
+        },
+      },
+      addresses: {
+        admin: networkConfig.addresses.admin,
+        outputAddress: networkConfig.addresses.outputAddress,
+      },
+      protocolState: networkConfig.protocolState,
+    };
 
     return this.deploymentConfig;
   }
@@ -207,7 +215,7 @@ export class ZkUsdClient {
     const commitTxId = await this.bitcoin.broadcast(commitTx);
 
     // Wait a moment for propagation
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    await new Promise((resolve) => setTimeout(resolve, 1000));
 
     // Broadcast spell transaction
     const spellTxId = await this.bitcoin.broadcast(spellTx);
@@ -228,7 +236,10 @@ export class ZkUsdClient {
   /**
    * Get UTXO details
    */
-  async getUtxo(txid: string, vout: number): Promise<{
+  async getUtxo(
+    txid: string,
+    vout: number
+  ): Promise<{
     value: bigint;
     scriptPubKey: string;
     address?: string;
@@ -344,7 +355,7 @@ export class ZkUsdClient {
     }
 
     // This would be: const txid = await this.bitcoin.broadcast(extractedTx);
-    const placeholderTxid = 'pending_' + Date.now().toString(16);
+    const placeholderTxid = `pending_${Date.now().toString(16)}`;
 
     return placeholderTxid;
   }

@@ -13,6 +13,7 @@
     "format": "biome format --write .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "mint": "npx ts-node --skip-project -O '{\"module\":\"commonjs\",\"target\":\"es2020\",\"esModuleInterop\":true}' scripts/mint-zkusd.ts",
     "clean": "turbo run clean && rm -rf node_modules",
     "prepare": "husky"
   },

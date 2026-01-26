@@ -10,6 +10,9 @@ import { useCallback, useState } from 'react';
 
 const TOKEN_APP_ID = TESTNET4_CONFIG.contracts.zkusdToken.appId;
 const TOKEN_VK = TESTNET4_CONFIG.contracts.zkusdToken.vk;
+const TOKEN_SUPPLY = TESTNET4_CONFIG.protocolState
+  ? (TESTNET4_CONFIG.protocolState.tokenTotalSupply / 1e8).toFixed(0)
+  : '0';
 
 /**
  * Spell TX output structure for mint transactions.
@@ -229,7 +232,7 @@ export function OnChainProof() {
                     </Badge>
                     {isToken && (
                       <Badge variant="success" size="sm">
-                        10 zkUSD
+                        {TOKEN_SUPPLY} zkUSD
                       </Badge>
                     )}
                   </div>
@@ -266,7 +269,9 @@ export function OnChainProof() {
 
         {/* UTXO link for the token output */}
         <div className="mt-4 pt-4 border-t border-zinc-800">
-          <p className="text-xs text-zinc-500 mb-2">Token UTXO (the 10 zkUSD live here):</p>
+          <p className="text-xs text-zinc-500 mb-2">
+            Token UTXO (the {TOKEN_SUPPLY} zkUSD live here):
+          </p>
           <div className="flex items-center gap-2">
             <a
               href={getTxUrl(FIRST_MINT_TX)}

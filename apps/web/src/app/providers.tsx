@@ -1,10 +1,13 @@
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 
-import { ErrorBoundary, DemoIndicator, useDemoKeyboardShortcut } from '@/components/ui';
+import { DemoIndicator, ErrorBoundary, useDemoKeyboardShortcut } from '@/components/ui';
+import { createLogger } from '@/lib/logger';
+
+const queryLogger = createLogger('QueryClient');
 
 interface ProvidersProps {
   children: ReactNode;
@@ -26,6 +29,18 @@ export function Providers({ children }: ProvidersProps) {
             retry: 2,
           },
         },
+        queryCache: new QueryCache({
+          onError: (error, query) => {
+            queryLogger.error('Query failed', error, {
+              queryKey: JSON.stringify(query.queryKey),
+            });
+            // Only show toast for queries that have already been rendered
+            // (prevents duplicate toasts on initial load failures)
+            if (query.state.data !== undefined) {
+              toast.error('Failed to refresh data. Retrying...');
+            }
+          },
+        }),
       })
   );
 

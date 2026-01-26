@@ -30,7 +30,9 @@ export {
 export {
   TESTNET4_CONFIG,
   TESTNET4_CROSS_REFS,
+  TESTNET4_FIRST_MINT_TX,
   TESTNET4_NEEDS_REDEPLOYMENT,
+  TESTNET4_SET_MINTER_TX,
   TESTNET4_VKS,
 } from './testnet4';
 export { MAINNET_CONFIG, MAINNET_CROSS_REFS, validateMainnetConfig } from './mainnet';
