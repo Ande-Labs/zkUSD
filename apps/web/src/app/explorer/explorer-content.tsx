@@ -1,6 +1,11 @@
 'use client';
 
-import { ActivityFeed, ContractHealth, ProtocolDashboard } from '@/components/explorer';
+import {
+  ActivityFeed,
+  ContractHealth,
+  OnChainProof,
+  ProtocolDashboard,
+} from '@/components/explorer';
 import { Footer } from '@/components/layout/footer';
 import { Header } from '@/components/layout/header';
 import { Badge, Button } from '@/components/ui';
@@ -125,6 +130,17 @@ export function ExplorerContent() {
             </Badge>
           </h2>
           <ActivityFeed />
+        </section>
+
+        {/* On-Chain Proof */}
+        <section aria-label="On-Chain Proof" className="mb-10">
+          <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+            On-Chain Proof
+            <Badge variant="warning" size="sm">
+              Verifiable
+            </Badge>
+          </h2>
+          <OnChainProof />
         </section>
       </main>
 
