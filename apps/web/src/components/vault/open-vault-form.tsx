@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, ICRBadge, Input, MaxButton } from '@/components/ui';
-import { WalletPreparation, UtxoStatus } from '@/components/wallet';
+import { UtxoStatus, WalletPreparation } from '@/components/wallet';
 import { useOpenVault, useOpenVaultDemo, useVaultMetrics } from '@/features/vault';
 import { usePrice } from '@/hooks/use-price';
 import { PROTOCOL } from '@/lib/constants';
@@ -55,17 +55,18 @@ export function OpenVaultForm() {
   // Form state
   const [collateralInput, setCollateralInput] = useState('');
   const [debtInput, setDebtInput] = useState('');
+  const [interestRateBps, setInterestRateBps] = useState(100); // Default 1% APR
 
   // Parse inputs to bigint (in satoshis for collateral, in raw units for debt)
   const collateralSats = useMemo(() => {
     const parsed = Number.parseFloat(collateralInput);
-    if (isNaN(parsed) || parsed <= 0) return 0n;
+    if (Number.isNaN(parsed) || parsed <= 0) return 0n;
     return BigInt(Math.floor(parsed * 1e8));
   }, [collateralInput]);
 
   const debtRaw = useMemo(() => {
     const parsed = Number.parseFloat(debtInput);
-    if (isNaN(parsed) || parsed <= 0) return 0n;
+    if (Number.isNaN(parsed) || parsed <= 0) return 0n;
     return BigInt(Math.floor(parsed * 1e8));
   }, [debtInput]);
 
@@ -111,13 +112,14 @@ export function OpenVaultForm() {
       await openVault({
         collateralSats,
         debtRaw,
+        interestRateBps,
       });
       setCollateralInput('');
       setDebtInput('');
     } catch {
       // Error handled by hook
     }
-  }, [reset, openVault, collateralSats, debtRaw]);
+  }, [reset, openVault, collateralSats, debtRaw, interestRateBps]);
 
   // Cancel preparation and reset
   const handleCancelPreparation = useCallback(() => {
@@ -139,6 +141,7 @@ export function OpenVaultForm() {
       await openVault({
         collateralSats,
         debtRaw,
+        interestRateBps,
       });
 
       // Clear form on success
@@ -147,7 +150,7 @@ export function OpenVaultForm() {
     } catch {
       // Error handled by hook - UTXO_SPLIT_REQUIRED will trigger the split prompt
     }
-  }, [metrics.isValid, isConnected, connect, openVault, collateralSats, debtRaw]);
+  }, [metrics.isValid, isConnected, connect, openVault, collateralSats, debtRaw, interestRateBps]);
 
   // Calculate USD values for display
   const collateralUSD = priceData ? (Number(collateralSats) / 1e8) * priceData.price : 0;
@@ -246,6 +249,40 @@ export function OpenVaultForm() {
         )}
       </div>
 
+      {/* Interest Rate Selector - Liquity V2 Style */}
+      <div>
+        <div className="flex justify-between items-center mb-2">
+          <span className="text-sm text-zinc-400">Interest Rate (APR)</span>
+          <span className="text-xs text-zinc-500">
+            Lower rate = first in line for redemptions
+          </span>
+        </div>
+        <div className="flex gap-2">
+          {[
+            { label: '0.5%', value: 50 },
+            { label: '1%', value: 100 },
+            { label: '2%', value: 200 },
+            { label: '5%', value: 500 },
+          ].map((rate) => (
+            <button
+              key={rate.value}
+              type="button"
+              onClick={() => setInterestRateBps(rate.value)}
+              className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors ${
+                interestRateBps === rate.value
+                  ? 'bg-primary text-black'
+                  : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+              }`}
+            >
+              {rate.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-zinc-500 mt-2">
+          Higher rates protect you from redemptions. Lower rates mean cheaper borrowing but higher redemption risk.
+        </p>
+      </div>
+
       {/* Metrics Display */}
       {(collateralSats > 0n || debtRaw > 0n) && (
         <motion.div
@@ -269,6 +306,13 @@ export function OpenVaultForm() {
             <span className="text-sm text-zinc-400">Opening Fee (1%)</span>
             <span className="font-mono text-sm text-white">
               {metrics.fee > 0n ? formatZkUSD(metrics.fee) : '--'}
+            </span>
+          </div>
+
+          <div className="flex justify-between items-center">
+            <span className="text-sm text-zinc-400">Interest Rate</span>
+            <span className="font-mono text-sm text-white">
+              {(interestRateBps / 100).toFixed(2)}% APR
             </span>
           </div>
 

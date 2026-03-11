@@ -59,6 +59,53 @@ use crate::{
     types::{Address, LiquidationResult, StabilityPoolState, SurplusClaim, Vault},
 };
 
+// ============ Dynamic Liquidation Bonus (Euler-inspired) ============
+
+/// Minimum liquidation bonus (0.5%)
+const MIN_LIQUIDATION_BONUS_BPS: u64 = 50;
+
+/// Maximum liquidation bonus (10%)
+const MAX_LIQUIDATION_BONUS_BPS: u64 = 1000;
+
+/// Calculate dynamic liquidation bonus based on how underwater the vault is
+///
+/// More underwater = higher bonus to incentivize quick liquidation
+///
+/// Formula: bonus = MIN_BONUS + (MAX_BONUS - MIN_BONUS) * (1 - health_factor)
+/// where health_factor = ICR / MCR (capped at 1.0)
+pub fn calculate_dynamic_bonus(icr: u64, is_recovery_mode: bool) -> u64 {
+    let threshold = if is_recovery_mode { CCR } else { MCR };
+
+    // Health factor = ICR / threshold (as percentage, 100 = healthy)
+    // If ICR >= threshold, health = 100 (shouldn't be liquidatable anyway)
+    // If ICR = 0, health = 0 (completely underwater)
+    let health_factor = if icr >= threshold {
+        100u64
+    } else {
+        (icr * 100) / threshold
+    };
+
+    // Interpolate bonus based on health
+    // health = 100 -> MIN_BONUS
+    // health = 0   -> MAX_BONUS
+    if health_factor >= 100 {
+        MIN_LIQUIDATION_BONUS_BPS
+    } else {
+        let bonus_range = MAX_LIQUIDATION_BONUS_BPS - MIN_LIQUIDATION_BONUS_BPS;
+        let health_deficit = 100 - health_factor;
+
+        MIN_LIQUIDATION_BONUS_BPS + (bonus_range * health_deficit / 100)
+    }
+}
+
+/// Examples of dynamic bonus:
+/// - ICR = 109% (barely underwater):  bonus ≈ 0.6%
+/// - ICR = 100% (at parity):          bonus ≈ 1.4%
+/// - ICR = 90%  (10% underwater):     bonus ≈ 2.7%
+/// - ICR = 80%  (20% underwater):     bonus ≈ 3.9%
+/// - ICR = 50%  (50% underwater):     bonus ≈ 7.5%
+/// - ICR = 0%   (100% underwater):    bonus = 10%
+
 /// Configuration for liquidation processing
 #[derive(Debug, Clone)]
 pub struct LiquidationConfig {
@@ -72,6 +119,10 @@ pub struct LiquidationConfig {
     pub total_system_collateral: u64,
     /// Liquidator address (receives bonus)
     pub liquidator: Address,
+    /// Whether to use dynamic bonus (Euler-style)
+    pub use_dynamic_bonus: bool,
+    /// Insurance reserve available (for bad debt absorption)
+    pub insurance_reserve_available: u64,
 }
 
 /// Result of processing a liquidation
@@ -83,6 +134,10 @@ pub struct ProcessedLiquidation {
     pub surplus_claim: Option<SurplusClaim>,
     /// Whether redistribution was needed
     pub used_redistribution: bool,
+    /// Amount covered by insurance reserve (bad debt absorbed)
+    pub insurance_reserve_used: u64,
+    /// Dynamic bonus percentage applied (in basis points)
+    pub bonus_bps_applied: u64,
 }
 
 /// Check if a vault can be liquidated
@@ -129,9 +184,18 @@ pub fn process_liquidation(
 
     let mut result = LiquidationResult::new(vault.id);
 
-    // 2. Calculate liquidator bonus (0.5% of collateral)
+    // 2. Calculate liquidator bonus (dynamic or fixed)
+    let icr = calculate_icr(entire_collateral, entire_debt, config.btc_price)
+        .unwrap_or(0);
+
+    let bonus_bps = if config.use_dynamic_bonus {
+        calculate_dynamic_bonus(icr, config.is_recovery_mode)
+    } else {
+        LIQUIDATOR_BONUS_BPS
+    };
+
     result.liquidator_bonus = entire_collateral
-        .saturating_mul(LIQUIDATOR_BONUS_BPS)
+        .saturating_mul(bonus_bps)
         / BPS_DENOMINATOR;
 
     let collateral_after_bonus = entire_collateral.saturating_sub(result.liquidator_bonus);
@@ -179,15 +243,17 @@ pub fn process_liquidation(
         LIQUIDATION_PENALTY_BPS
     };
 
-    // 5. Try to offset with Stability Pool first
+    // 5. Try to offset with Stability Pool first, then Insurance Reserve, then redistribute
     let used_redistribution;
+    let mut insurance_reserve_used = 0u64;
+
     if stability_pool.total_zkusd >= entire_debt {
         // Full offset - Stability Pool absorbs all debt
         result.debt_offset = entire_debt;
         result.collateral_to_sp = collateral_for_distribution;
         used_redistribution = false;
     } else if stability_pool.total_zkusd > 0 {
-        // Partial offset - SP absorbs what it can, rest redistributed
+        // Partial offset by SP
         result.debt_offset = stability_pool.total_zkusd;
 
         // Proportional collateral split
@@ -196,22 +262,35 @@ pub fn process_liquidation(
             / entire_debt as u128;
         result.collateral_to_sp = sp_share as u64;
 
-        // Rest goes to redistribution
-        result.debt_redistributed = entire_debt.saturating_sub(result.debt_offset);
+        // Try to cover remaining debt with insurance reserve
+        let remaining_debt = entire_debt.saturating_sub(result.debt_offset);
+        let covered_by_insurance = remaining_debt.min(config.insurance_reserve_available);
+        insurance_reserve_used = covered_by_insurance;
+
+        // Any remaining debt goes to redistribution
+        result.debt_redistributed = remaining_debt.saturating_sub(covered_by_insurance);
         result.collateral_redistributed = collateral_for_distribution
             .saturating_sub(result.collateral_to_sp);
-        used_redistribution = true;
+
+        used_redistribution = result.debt_redistributed > 0;
     } else {
-        // No SP funds - full redistribution
-        result.debt_redistributed = entire_debt;
+        // No SP funds - try insurance reserve first
+        let covered_by_insurance = entire_debt.min(config.insurance_reserve_available);
+        insurance_reserve_used = covered_by_insurance;
+
+        // Remaining goes to redistribution
+        result.debt_redistributed = entire_debt.saturating_sub(covered_by_insurance);
         result.collateral_redistributed = collateral_for_distribution;
-        used_redistribution = true;
+
+        used_redistribution = result.debt_redistributed > 0;
     }
 
     Ok(ProcessedLiquidation {
         result,
         surplus_claim,
         used_redistribution,
+        insurance_reserve_used,
+        bonus_bps_applied: bonus_bps,
     })
 }
 
@@ -373,6 +452,8 @@ mod tests {
             is_recovery_mode,
             total_system_collateral: 100 * ONE_BTC,
             liquidator: [99u8; 32],
+            use_dynamic_bonus: true,
+            insurance_reserve_available: 0,
         }
     }
 

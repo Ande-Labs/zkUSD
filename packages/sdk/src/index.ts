@@ -4,7 +4,18 @@ export { ZkUsdClient, type ZkUsdClientConfig } from './client';
 export { VaultService } from './vault';
 export { OracleService } from './oracle';
 export { StabilityPoolService } from './stability-pool';
+export { StakingService } from './staking';
 export { SpellBuilder } from './spell-builder';
+
+// Staking types
+export type {
+  StakingPoolState,
+  StakerPosition,
+  StakeParams,
+  UnstakeParams,
+  StakeResult,
+  UnstakeResult,
+} from './staking';
 
 // Error handling
 export {

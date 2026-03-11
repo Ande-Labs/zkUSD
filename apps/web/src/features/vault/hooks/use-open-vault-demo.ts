@@ -20,11 +20,11 @@
  */
 
 import {
-  executeDemoFlow,
-  selectDemoUtxos,
-  isDemoMode,
   type DemoConfig,
   type DemoStep,
+  executeDemoFlow,
+  isDemoMode,
+  selectDemoUtxos,
 } from '@/lib/services/demo-service';
 import { useVaultsStore } from '@/stores/vaults';
 import { useWallet } from '@/stores/wallet';
@@ -38,6 +38,8 @@ import { toast } from 'sonner';
 export interface OpenVaultDemoParams {
   collateralSats: bigint;
   debtRaw: bigint;
+  /** User-selected interest rate in basis points (e.g., 100 = 1% APR) */
+  interestRateBps?: number;
 }
 
 export interface OpenVaultDemoResult {
@@ -100,7 +102,7 @@ export function useOpenVaultDemo(config?: Partial<DemoConfig>) {
   /**
    * Handle progress updates from demo flow
    */
-  const handleProgress = useCallback((step: DemoStep, index: number, total: number) => {
+  const handleProgress = useCallback((step: DemoStep, _index: number, _total: number) => {
     setState(mapStepToState(step.name));
     setProgress(step.progress);
     setStatusMessage(step.message);

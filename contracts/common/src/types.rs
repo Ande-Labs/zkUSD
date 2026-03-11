@@ -163,9 +163,22 @@ pub struct ProtocolState {
     pub admin: Address,
     /// Whether protocol is paused
     pub is_paused: bool,
+    // ===== NEW: Insurance Reserve Fund =====
+    /// Insurance reserve balance (zkUSD) - absorbs bad debt before redistribution
+    pub insurance_reserve: u64,
+    /// Percentage of fees going to insurance reserve (basis points, e.g., 1000 = 10%)
+    pub insurance_reserve_rate_bps: u64,
+    // ===== NEW: sZkUSD Staking Pool Integration =====
+    /// Total zkUSD staked in sZkUSD pool
+    pub total_staked_zkusd: u64,
+    /// Accumulated fees pending distribution to stakers
+    pub pending_staker_fees: u64,
 }
 
 impl ProtocolState {
+    /// Default insurance reserve rate (10% of fees)
+    pub const DEFAULT_INSURANCE_RESERVE_RATE_BPS: u64 = 1000;
+
     /// Creates initial protocol state
     pub fn new(admin: Address) -> Self {
         Self {
@@ -176,7 +189,48 @@ impl ProtocolState {
             last_fee_update_block: 0,
             admin,
             is_paused: false,
+            insurance_reserve: 0,
+            insurance_reserve_rate_bps: Self::DEFAULT_INSURANCE_RESERVE_RATE_BPS,
+            total_staked_zkusd: 0,
+            pending_staker_fees: 0,
         }
+    }
+
+    /// Split a fee between insurance reserve, stakers, and protocol
+    /// Returns (insurance_portion, staker_portion, protocol_portion)
+    pub fn split_fee(&self, total_fee: u64) -> (u64, u64, u64) {
+        // Insurance reserve gets its percentage first
+        let insurance_portion = total_fee
+            .saturating_mul(self.insurance_reserve_rate_bps)
+            / 10_000;
+
+        let remaining = total_fee.saturating_sub(insurance_portion);
+
+        // If there are stakers, they get 50% of remaining
+        let staker_portion = if self.total_staked_zkusd > 0 {
+            remaining / 2
+        } else {
+            0
+        };
+
+        let protocol_portion = remaining.saturating_sub(staker_portion);
+
+        (insurance_portion, staker_portion, protocol_portion)
+    }
+
+    /// Add fee to protocol, splitting between insurance reserve and stakers
+    pub fn add_fee(&mut self, total_fee: u64) {
+        let (insurance, stakers, _protocol) = self.split_fee(total_fee);
+        self.insurance_reserve = self.insurance_reserve.saturating_add(insurance);
+        self.pending_staker_fees = self.pending_staker_fees.saturating_add(stakers);
+    }
+
+    /// Use insurance reserve to cover bad debt
+    /// Returns amount actually covered
+    pub fn use_insurance_reserve(&mut self, bad_debt: u64) -> u64 {
+        let covered = bad_debt.min(self.insurance_reserve);
+        self.insurance_reserve = self.insurance_reserve.saturating_sub(covered);
+        covered
     }
 }
 

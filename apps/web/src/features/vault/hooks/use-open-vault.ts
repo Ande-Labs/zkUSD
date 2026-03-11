@@ -45,6 +45,8 @@ import { toast } from 'sonner';
 export interface OpenVaultParams {
   collateralSats: bigint;
   debtRaw: bigint;
+  /** User-selected interest rate in basis points (e.g., 100 = 1% APR) */
+  interestRateBps?: number;
 }
 
 export interface OpenVaultResult {

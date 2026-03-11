@@ -7,6 +7,7 @@ import { OracleService } from './oracle';
 import { BitcoinApiService, ProverService } from './services';
 import type { FeeEstimates, ProveRequest, ProveResponse, Spell, Utxo } from './services';
 import { StabilityPoolService } from './stability-pool';
+import { StakingService } from './staking';
 import { VaultService } from './vault';
 
 export interface ZkUsdClientConfig {
@@ -43,6 +44,7 @@ export class ZkUsdClient {
   readonly vault: VaultService;
   readonly oracle: OracleService;
   readonly stabilityPool: StabilityPoolService;
+  readonly staking: StakingService;
 
   // Services
   readonly bitcoin: BitcoinApiService;
@@ -64,6 +66,7 @@ export class ZkUsdClient {
     this.vault = new VaultService(this);
     this.oracle = new OracleService(this);
     this.stabilityPool = new StabilityPoolService(this);
+    this.staking = new StakingService(this);
   }
 
   /**

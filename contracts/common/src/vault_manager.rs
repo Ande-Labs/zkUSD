@@ -118,6 +118,47 @@ pub struct AdjustVaultRequest {
     pub block_height: u64,
 }
 
+/// Fee split breakdown for protocol fee distribution
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FeeSplit {
+    /// Total fee amount
+    pub total: u64,
+    /// Portion going to insurance reserve
+    pub insurance_reserve: u64,
+    /// Portion going to sZkUSD stakers
+    pub stakers: u64,
+    /// Portion going to protocol treasury
+    pub protocol: u64,
+}
+
+impl FeeSplit {
+    /// Create a new fee split from total fee
+    pub fn new(total: u64, insurance_rate_bps: u64, has_stakers: bool) -> Self {
+        // Insurance reserve gets its percentage first
+        let insurance_reserve = total
+            .saturating_mul(insurance_rate_bps)
+            / 10_000;
+
+        let remaining = total.saturating_sub(insurance_reserve);
+
+        // If there are stakers, they get 50% of remaining
+        let stakers = if has_stakers {
+            remaining / 2
+        } else {
+            0
+        };
+
+        let protocol = remaining.saturating_sub(stakers);
+
+        Self {
+            total,
+            insurance_reserve,
+            stakers,
+            protocol,
+        }
+    }
+}
+
 /// Result of a vault creation
 #[derive(Debug, Clone)]
 pub struct CreateVaultResult {
@@ -127,6 +168,8 @@ pub struct CreateVaultResult {
     pub position: VaultPosition,
     /// Mint fee charged
     pub mint_fee: u64,
+    /// Fee split breakdown (for protocol state updates)
+    pub fee_split: FeeSplit,
 }
 
 /// Result of a vault adjustment
@@ -140,6 +183,8 @@ pub struct AdjustVaultResult {
     pub fees: u64,
     /// Operation performed
     pub operation: VaultOperation,
+    /// Fee split breakdown (for protocol state updates)
+    pub fee_split: FeeSplit,
 }
 
 /// Vault health report
@@ -254,8 +299,35 @@ pub fn validate_create_params(request: &CreateVaultRequest) -> ZkUsdResult<()> {
     Ok(())
 }
 
+/// Protocol fee configuration for vault operations
+#[derive(Debug, Clone, Copy)]
+pub struct FeeConfig {
+    /// Insurance reserve rate in basis points (e.g., 1000 = 10%)
+    pub insurance_rate_bps: u64,
+    /// Whether there are stakers to share fees with
+    pub has_stakers: bool,
+}
+
+impl Default for FeeConfig {
+    fn default() -> Self {
+        Self {
+            insurance_rate_bps: 1000, // 10% default
+            has_stakers: false,
+        }
+    }
+}
+
 /// Create a new vault
 pub fn create_vault(request: CreateVaultRequest, mcr_bps: u64) -> ZkUsdResult<CreateVaultResult> {
+    create_vault_with_fee_config(request, mcr_bps, FeeConfig::default())
+}
+
+/// Create a new vault with specific fee configuration
+pub fn create_vault_with_fee_config(
+    request: CreateVaultRequest,
+    mcr_bps: u64,
+    fee_config: FeeConfig,
+) -> ZkUsdResult<CreateVaultResult> {
     // Validate parameters
     validate_create_params(&request)?;
 
@@ -273,6 +345,13 @@ pub fn create_vault(request: CreateVaultRequest, mcr_bps: u64) -> ZkUsdResult<Cr
 
     // Calculate mint fee (0.5% = 50 bps)
     let mint_fee = request.debt * 50 / 10000;
+
+    // Calculate fee split for protocol distribution
+    let fee_split = FeeSplit::new(
+        mint_fee,
+        fee_config.insurance_rate_bps,
+        fee_config.has_stakers,
+    );
 
     // Create the vault
     let vault = Vault::with_interest_rate(
@@ -297,6 +376,7 @@ pub fn create_vault(request: CreateVaultRequest, mcr_bps: u64) -> ZkUsdResult<Cr
         vault,
         position,
         mint_fee,
+        fee_split,
     })
 }
 
@@ -316,6 +396,16 @@ pub fn adjust_vault(
     vault: &Vault,
     request: &AdjustVaultRequest,
     mcr_bps: u64,
+) -> ZkUsdResult<AdjustVaultResult> {
+    adjust_vault_with_fee_config(vault, request, mcr_bps, FeeConfig::default())
+}
+
+/// Adjust an existing vault with specific fee configuration
+pub fn adjust_vault_with_fee_config(
+    vault: &Vault,
+    request: &AdjustVaultRequest,
+    mcr_bps: u64,
+    fee_config: FeeConfig,
 ) -> ZkUsdResult<AdjustVaultResult> {
     // Calculate new collateral
     let new_collateral = if request.collateral_change >= 0 {
@@ -377,6 +467,13 @@ pub fn adjust_vault(
         0
     };
 
+    // Calculate fee split for protocol distribution
+    let fee_split = FeeSplit::new(
+        fees,
+        fee_config.insurance_rate_bps,
+        fee_config.has_stakers,
+    );
+
     // Create updated vault
     let updated_vault = Vault::with_interest_rate(
         vault.id,
@@ -401,6 +498,7 @@ pub fn adjust_vault(
         position,
         fees,
         operation,
+        fee_split,
     })
 }
 
@@ -611,6 +709,7 @@ pub fn calculate_registry_stats(vaults: &[(Vault, VaultPosition)], btc_price: u6
 }
 
 /// Get vaults eligible for redemption (sorted by ICR, lowest first)
+/// DEPRECATED: Use get_redemption_candidates_by_rate for Liquity V2 style ordering
 pub fn get_redemption_candidates(
     positions: &[VaultPosition],
     amount_to_redeem: u64,
@@ -630,6 +729,200 @@ pub fn get_redemption_candidates(
     }
 
     candidates
+}
+
+// ============================================================================
+// Liquity V2 Style Redemption (by Interest Rate)
+// ============================================================================
+
+/// Extended vault position with interest rate for redemption ordering
+#[derive(Debug, Clone)]
+pub struct RedemptionCandidate {
+    /// Vault identifier
+    pub vault_id: [u8; 32],
+    /// Vault debt available for redemption
+    pub debt: u64,
+    /// Vault collateral
+    pub collateral: u64,
+    /// User-set interest rate (basis points)
+    pub interest_rate_bps: u64,
+    /// Current ICR (for reference)
+    pub icr_bps: u64,
+}
+
+/// Result of processing a single redemption against a vault
+#[derive(Debug, Clone)]
+pub struct RedemptionAllocation {
+    /// Vault being redeemed against
+    pub vault_id: [u8; 32],
+    /// zkUSD redeemed from this vault
+    pub debt_redeemed: u64,
+    /// BTC collateral released to redeemer
+    pub collateral_released: u64,
+    /// Remaining debt in vault after redemption
+    pub remaining_debt: u64,
+    /// Whether vault was fully redeemed (should be closed)
+    pub vault_closed: bool,
+}
+
+/// Request for a redemption
+#[derive(Debug, Clone)]
+pub struct RedemptionRequest {
+    /// Total zkUSD to redeem
+    pub zkusd_amount: u64,
+    /// Current BTC price (8 decimals)
+    pub btc_price: u64,
+    /// Current base rate (basis points)
+    pub base_rate_bps: u64,
+    /// Current block height
+    pub block_height: u64,
+}
+
+/// Result of a redemption operation
+#[derive(Debug, Clone)]
+pub struct RedemptionResult {
+    /// Individual allocations per vault
+    pub allocations: Vec<RedemptionAllocation>,
+    /// Total zkUSD redeemed
+    pub total_redeemed: u64,
+    /// Total BTC received
+    pub total_collateral: u64,
+    /// Redemption fee in zkUSD
+    pub redemption_fee: u64,
+    /// Number of vaults affected
+    pub vaults_affected: u64,
+    /// Number of vaults closed
+    pub vaults_closed: u64,
+}
+
+/// Get vaults eligible for redemption, sorted by interest rate (highest first)
+///
+/// Liquity V2 Innovation: Users who pay higher interest rates are protected
+/// from redemptions. Lower rate vaults are redeemed first.
+///
+/// This creates a market for redemption protection:
+/// - Pay higher rate → less likely to be redeemed
+/// - Pay lower rate → first in line for redemption
+pub fn get_redemption_candidates_by_rate(
+    candidates: &mut [RedemptionCandidate],
+) {
+    // Sort by interest rate ascending (lowest rate first = redeemed first)
+    candidates.sort_by(|a, b| a.interest_rate_bps.cmp(&b.interest_rate_bps));
+}
+
+/// Process a redemption against multiple vaults (ordered by interest rate)
+pub fn process_redemption(
+    candidates: &[RedemptionCandidate],
+    request: &RedemptionRequest,
+    min_debt_remaining: u64, // Minimum debt to keep vault open
+) -> ZkUsdResult<RedemptionResult> {
+    if request.zkusd_amount == 0 {
+        return Err(ZkUsdError::InvalidAmount {
+            amount: 0,
+            reason: AmountErrorReason::TooSmall,
+        });
+    }
+
+    let mut allocations = Vec::new();
+    let mut remaining_to_redeem = request.zkusd_amount;
+    let mut total_collateral = 0u64;
+    let mut vaults_closed = 0u64;
+
+    // Calculate redemption fee (base rate + 0.5% minimum)
+    let fee_rate_bps = request.base_rate_bps.max(50);
+    let redemption_fee = request.zkusd_amount
+        .saturating_mul(fee_rate_bps)
+        / 10_000;
+
+    // Effective amount to redeem (after fee)
+    let effective_redeem = request.zkusd_amount.saturating_sub(redemption_fee);
+
+    for candidate in candidates {
+        if remaining_to_redeem == 0 {
+            break;
+        }
+
+        // How much can we redeem from this vault?
+        let available_debt = if candidate.debt > min_debt_remaining {
+            candidate.debt - min_debt_remaining
+        } else {
+            0
+        };
+
+        if available_debt == 0 {
+            continue;
+        }
+
+        let debt_to_redeem = remaining_to_redeem.min(available_debt);
+
+        // Calculate collateral to release (debt * price_ratio)
+        // collateral = debt_zkusd / btc_price * 1e8 (sats)
+        let collateral_released = (debt_to_redeem as u128)
+            .saturating_mul(100_000_000)
+            / request.btc_price as u128;
+        let collateral_released = (collateral_released as u64).min(candidate.collateral);
+
+        let remaining_debt = candidate.debt.saturating_sub(debt_to_redeem);
+        // Vault closes if remaining debt is zero or below the minimum threshold
+        let vault_closed = remaining_debt == 0 || remaining_debt < min_debt_remaining;
+
+        if vault_closed {
+            vaults_closed += 1;
+        }
+
+        allocations.push(RedemptionAllocation {
+            vault_id: candidate.vault_id,
+            debt_redeemed: debt_to_redeem,
+            collateral_released,
+            remaining_debt,
+            vault_closed,
+        });
+
+        remaining_to_redeem = remaining_to_redeem.saturating_sub(debt_to_redeem);
+        total_collateral = total_collateral.saturating_add(collateral_released);
+    }
+
+    let total_redeemed = effective_redeem.saturating_sub(remaining_to_redeem);
+    let vaults_affected = allocations.len() as u64;
+
+    Ok(RedemptionResult {
+        allocations,
+        total_redeemed,
+        total_collateral,
+        redemption_fee,
+        vaults_affected,
+        vaults_closed,
+    })
+}
+
+/// Calculate the interest rate at which a vault would be "safe" from redemption
+/// given current system state
+pub fn calculate_safe_interest_rate(
+    sorted_candidates: &[RedemptionCandidate],
+    total_debt: u64,
+    safety_percentile: u64, // e.g., 80 = top 80% protected
+) -> u64 {
+    if sorted_candidates.is_empty() {
+        return 0;
+    }
+
+    // Find the rate at which `safety_percentile`% of debt is protected
+    let target_debt = total_debt
+        .saturating_mul(100 - safety_percentile)
+        / 100;
+
+    let mut cumulative_debt = 0u64;
+    for candidate in sorted_candidates {
+        cumulative_debt = cumulative_debt.saturating_add(candidate.debt);
+        if cumulative_debt >= target_debt {
+            return candidate.interest_rate_bps;
+        }
+    }
+
+    // Return highest rate if not found
+    sorted_candidates.last()
+        .map(|c| c.interest_rate_bps)
+        .unwrap_or(0)
 }
 
 /// Check if owner has reached vault limit
@@ -915,5 +1208,233 @@ mod tests {
         // Different block heights or collateral should produce different IDs
         assert_ne!(id1, id2);
         assert_ne!(id1, id3);
+    }
+
+    // =========================================================================
+    // Fee Split Tests
+    // =========================================================================
+
+    #[test]
+    fn test_fee_split_no_stakers() {
+        // 10% insurance rate, no stakers
+        let split = FeeSplit::new(1000, 1000, false);
+
+        assert_eq!(split.total, 1000);
+        assert_eq!(split.insurance_reserve, 100); // 10%
+        assert_eq!(split.stakers, 0);             // no stakers
+        assert_eq!(split.protocol, 900);          // rest goes to protocol
+    }
+
+    #[test]
+    fn test_fee_split_with_stakers() {
+        // 10% insurance rate, has stakers
+        let split = FeeSplit::new(1000, 1000, true);
+
+        assert_eq!(split.total, 1000);
+        assert_eq!(split.insurance_reserve, 100); // 10%
+        assert_eq!(split.stakers, 450);           // 50% of remaining (900)
+        assert_eq!(split.protocol, 450);          // other 50%
+    }
+
+    #[test]
+    fn test_fee_split_higher_insurance_rate() {
+        // 20% insurance rate
+        let split = FeeSplit::new(1000, 2000, true);
+
+        assert_eq!(split.total, 1000);
+        assert_eq!(split.insurance_reserve, 200); // 20%
+        assert_eq!(split.stakers, 400);           // 50% of remaining (800)
+        assert_eq!(split.protocol, 400);          // other 50%
+    }
+
+    #[test]
+    fn test_create_vault_with_fee_split() {
+        let request = CreateVaultRequest {
+            owner: test_owner(),
+            collateral: ONE_BTC,
+            debt: 30_000 * ONE_ZKUSD,
+            btc_price: TEST_BTC_PRICE,
+            block_height: 1000,
+            interest_rate_bps: 500,
+        };
+
+        let fee_config = FeeConfig {
+            insurance_rate_bps: 1000, // 10%
+            has_stakers: true,
+        };
+
+        let result = create_vault_with_fee_config(request, MCR_BPS, fee_config).unwrap();
+
+        // Mint fee = 30,000 zkUSD * 0.5% = 150 zkUSD
+        let expected_fee = 30_000 * ONE_ZKUSD * 50 / 10000;
+        assert_eq!(result.mint_fee, expected_fee);
+
+        // Fee split should be calculated
+        assert_eq!(result.fee_split.total, expected_fee);
+        assert_eq!(result.fee_split.insurance_reserve, expected_fee / 10); // 10%
+        assert!(result.fee_split.stakers > 0); // has stakers
+        assert!(result.fee_split.protocol > 0);
+    }
+
+    #[test]
+    fn test_adjust_vault_with_fee_split() {
+        let vault_id = generate_vault_id(&test_owner(), 1000, 2 * ONE_BTC);
+        let vault = Vault::new(vault_id, test_owner(), 2 * ONE_BTC, 30_000 * ONE_ZKUSD, 1000);
+
+        let request = AdjustVaultRequest {
+            vault_id,
+            collateral_change: 0,
+            debt_change: (10_000 * ONE_ZKUSD) as i64, // Borrow 10k more
+            btc_price: TEST_BTC_PRICE,
+            block_height: 1001,
+        };
+
+        let fee_config = FeeConfig {
+            insurance_rate_bps: 2000, // 20%
+            has_stakers: true,
+        };
+
+        let result = adjust_vault_with_fee_config(&vault, &request, MCR_BPS, fee_config).unwrap();
+
+        // Fee = 10,000 zkUSD * 0.5% = 50 zkUSD
+        let expected_fee = 10_000 * ONE_ZKUSD * 50 / 10000;
+        assert_eq!(result.fees, expected_fee);
+
+        // Fee split
+        assert_eq!(result.fee_split.total, expected_fee);
+        assert_eq!(result.fee_split.insurance_reserve, expected_fee * 2000 / 10000); // 20%
+    }
+
+    // =========================================================================
+    // Redemption by Interest Rate Tests (Liquity V2 Style)
+    // =========================================================================
+
+    fn create_redemption_candidate(id: u8, debt: u64, collateral: u64, rate_bps: u64) -> RedemptionCandidate {
+        RedemptionCandidate {
+            vault_id: [id; 32],
+            debt,
+            collateral,
+            interest_rate_bps: rate_bps,
+            icr_bps: 15000, // 150%
+        }
+    }
+
+    #[test]
+    fn test_redemption_ordering_by_rate() {
+        let mut candidates = vec![
+            create_redemption_candidate(1, 1000 * ONE_ZKUSD, ONE_BTC, 300),  // 3% rate
+            create_redemption_candidate(2, 1000 * ONE_ZKUSD, ONE_BTC, 100),  // 1% rate
+            create_redemption_candidate(3, 1000 * ONE_ZKUSD, ONE_BTC, 500),  // 5% rate
+            create_redemption_candidate(4, 1000 * ONE_ZKUSD, ONE_BTC, 200),  // 2% rate
+        ];
+
+        get_redemption_candidates_by_rate(&mut candidates);
+
+        // Should be sorted ascending by rate (lowest first = redeemed first)
+        assert_eq!(candidates[0].interest_rate_bps, 100); // 1%
+        assert_eq!(candidates[1].interest_rate_bps, 200); // 2%
+        assert_eq!(candidates[2].interest_rate_bps, 300); // 3%
+        assert_eq!(candidates[3].interest_rate_bps, 500); // 5%
+    }
+
+    #[test]
+    fn test_process_redemption_single_vault() {
+        let candidates = vec![
+            create_redemption_candidate(1, 10_000 * ONE_ZKUSD, ONE_BTC, 100),
+        ];
+
+        let request = RedemptionRequest {
+            zkusd_amount: 5000 * ONE_ZKUSD,
+            btc_price: TEST_BTC_PRICE,
+            base_rate_bps: 50,
+            block_height: 1000,
+        };
+
+        let result = process_redemption(&candidates, &request, VM_MIN_DEBT).unwrap();
+
+        assert_eq!(result.allocations.len(), 1);
+        assert_eq!(result.vaults_affected, 1);
+        assert_eq!(result.vaults_closed, 0);
+        assert!(result.redemption_fee > 0);
+    }
+
+    #[test]
+    fn test_process_redemption_multiple_vaults() {
+        let candidates = vec![
+            create_redemption_candidate(1, 3000 * ONE_ZKUSD, ONE_BTC / 2, 100), // Low rate, redeemed first
+            create_redemption_candidate(2, 3000 * ONE_ZKUSD, ONE_BTC / 2, 200),
+            create_redemption_candidate(3, 3000 * ONE_ZKUSD, ONE_BTC / 2, 300), // High rate, protected
+        ];
+
+        let request = RedemptionRequest {
+            zkusd_amount: 5000 * ONE_ZKUSD,
+            btc_price: TEST_BTC_PRICE,
+            base_rate_bps: 50,
+            block_height: 1000,
+        };
+
+        let result = process_redemption(&candidates, &request, VM_MIN_DEBT).unwrap();
+
+        // Should redeem from vault 1 and 2, not touch vault 3
+        assert_eq!(result.allocations.len(), 2);
+        assert_eq!(result.allocations[0].vault_id, [1u8; 32]); // Low rate first
+        assert_eq!(result.allocations[1].vault_id, [2u8; 32]);
+    }
+
+    #[test]
+    fn test_calculate_safe_interest_rate() {
+        let candidates = vec![
+            create_redemption_candidate(1, 1000 * ONE_ZKUSD, ONE_BTC, 100), // 1%
+            create_redemption_candidate(2, 2000 * ONE_ZKUSD, ONE_BTC, 200), // 2%
+            create_redemption_candidate(3, 3000 * ONE_ZKUSD, ONE_BTC, 300), // 3%
+            create_redemption_candidate(4, 4000 * ONE_ZKUSD, ONE_BTC, 400), // 4%
+        ];
+        // Total debt = 10,000
+
+        // At 80% safety, need rate where 20% (2000 debt) is below
+        // Vault 1 has 1000, vault 2 has 2000 -> cumulative 3000 at rate 200
+        let safe_rate = calculate_safe_interest_rate(&candidates, 10_000 * ONE_ZKUSD, 80);
+
+        // At 20% redeemable = 2000 zkUSD, first vault covers 1000,
+        // need 2000 cumulative, so rate should be 200 (vault 2)
+        assert_eq!(safe_rate, 200);
+    }
+
+    #[test]
+    fn test_redemption_closes_small_vault() {
+        // Test 1: Vault survives redemption (remaining debt >= min)
+        let candidates = vec![
+            create_redemption_candidate(1, 14 * ONE_ZKUSD, ONE_BTC / 100, 100),
+        ];
+
+        let request = RedemptionRequest {
+            zkusd_amount: 10 * ONE_ZKUSD,
+            btc_price: TEST_BTC_PRICE,
+            base_rate_bps: 50,
+            block_height: 1000,
+        };
+
+        // min_debt = 10, available = 14 - 10 = 4, redeem 4, remaining = 10
+        let result = process_redemption(&candidates, &request, VM_MIN_DEBT).unwrap();
+        assert_eq!(result.vaults_closed, 0);
+        assert!(!result.allocations[0].vault_closed);
+
+        // Test 2: Full redemption closes vault (min_debt = 0)
+        let candidates2 = vec![
+            create_redemption_candidate(2, 15 * ONE_ZKUSD, ONE_BTC / 100, 100),
+        ];
+
+        let request2 = RedemptionRequest {
+            zkusd_amount: 20 * ONE_ZKUSD,
+            btc_price: TEST_BTC_PRICE,
+            base_rate_bps: 50,
+            block_height: 1000,
+        };
+
+        // min_debt = 0, available = 15, redeem 15, remaining = 0 -> closed
+        let result2 = process_redemption(&candidates2, &request2, 0).unwrap();
+        assert_eq!(result2.vaults_closed, 1);
+        assert!(result2.allocations[0].vault_closed);
+        assert_eq!(result2.allocations[0].remaining_debt, 0);
     }
 }
