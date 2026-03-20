@@ -60,9 +60,9 @@ export function generateSpellHash(spell: unknown): string {
   let hash2 = 0;
   for (let i = 0; i < normalized.length; i++) {
     const char = normalized.charCodeAt(i);
-    hash1 = ((hash1 << 5) - hash1) + char;
+    hash1 = (hash1 << 5) - hash1 + char;
     hash1 = hash1 & hash1;
-    hash2 = ((hash2 << 7) - hash2) + char;
+    hash2 = (hash2 << 7) - hash2 + char;
     hash2 = hash2 & hash2;
   }
   // Combine two hashes for better distribution
@@ -104,9 +104,7 @@ class SpellCacheManager {
     if (typeof window === 'undefined' || !window.localStorage) return;
 
     try {
-      const keys = Object.keys(localStorage).filter(k =>
-        k.startsWith(this.config.storagePrefix)
-      );
+      const keys = Object.keys(localStorage).filter((k) => k.startsWith(this.config.storagePrefix));
 
       for (const key of keys) {
         const data = localStorage.getItem(key);
@@ -133,10 +131,7 @@ class SpellCacheManager {
 
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
-        localStorage.setItem(
-          this.getStorageKey(entry.utxoId),
-          JSON.stringify(entry)
-        );
+        localStorage.setItem(this.getStorageKey(entry.utxoId), JSON.stringify(entry));
       } catch (e) {
         console.warn('[SpellCache] Failed to save to storage:', e);
       }
@@ -151,7 +146,10 @@ class SpellCacheManager {
    * - { canUse: true } if UTXO is fresh (never used)
    * - { canUse: false, reason: string } if UTXO was used with different spell
    */
-  checkUtxoAvailability(utxoId: string, newSpell: unknown): {
+  checkUtxoAvailability(
+    utxoId: string,
+    newSpell: unknown
+  ): {
     canUse: boolean;
     cachedSpell?: unknown;
     reason?: string;
@@ -173,7 +171,7 @@ class SpellCacheManager {
     if (entry.status === 'failed') {
       return {
         canUse: false,
-        reason: `UTXO is burned in prover cache. Use a different UTXO.`
+        reason: 'UTXO is burned in prover cache. Use a different UTXO.',
       };
     }
 
@@ -187,8 +185,7 @@ class SpellCacheManager {
     // Different spell - cannot use this UTXO
     return {
       canUse: false,
-      reason: `UTXO was previously used with a different spell. ` +
-              `Use a different UTXO or wait ${Math.ceil((this.config.ttl - (Date.now() - entry.timestamp)) / 60000)} minutes.`
+      reason: `UTXO was previously used with a different spell. Use a different UTXO or wait ${Math.ceil((this.config.ttl - (Date.now() - entry.timestamp)) / 60000)} minutes.`,
     };
   }
 
@@ -241,8 +238,7 @@ class SpellCacheManager {
     const burned: string[] = [];
 
     for (const [utxoId, entry] of this.memoryCache) {
-      if (entry.status === 'failed' &&
-          Date.now() - entry.timestamp < this.config.ttl) {
+      if (entry.status === 'failed' && Date.now() - entry.timestamp < this.config.ttl) {
         burned.push(utxoId);
       }
     }
@@ -284,7 +280,9 @@ class SpellCacheManager {
     failed: number;
     burnedUtxos: string[];
   } {
-    let pending = 0, success = 0, failed = 0;
+    let pending = 0;
+    let success = 0;
+    let failed = 0;
     const burnedUtxos: string[] = [];
 
     for (const entry of this.memoryCache.values()) {
@@ -390,7 +388,7 @@ export function savePendingSpell(
  */
 export function getPendingSpell(
   params?: { collateral: string; debt: string; owner: string },
-  strict: boolean = false
+  strict = false
 ): PendingSpell | null {
   if (typeof window === 'undefined' || !window.localStorage) {
     return null;
@@ -433,7 +431,7 @@ export function getPendingSpell(
       utxo: pending.collateralUtxoId,
       frozenPrice: pending.frozenValues?.btcPrice,
       frozenBlock: pending.frozenValues?.blockHeight,
-      age: Math.round((Date.now() - pending.timestamp) / 1000) + 's',
+      age: `${Math.round((Date.now() - pending.timestamp) / 1000)}s`,
     });
 
     return pending;
@@ -478,24 +476,24 @@ export function selectBestUtxo(
   minValue: number
 ): { utxo: UtxoInfo; reason: string } | { utxo: null; reason: string } {
   const cache = getSpellCache();
-  const spellHash = generateSpellHash(spell);
+  const _spellHash = generateSpellHash(spell);
 
   // Filter by minimum value
-  const eligible = availableUtxos.filter(u => u.value >= minValue);
+  const eligible = availableUtxos.filter((u) => u.value >= minValue);
 
   if (eligible.length === 0) {
     return {
       utxo: null,
-      reason: `No UTXOs with sufficient value (need ${minValue} sats)`
+      reason: `No UTXOs with sufficient value (need ${minValue} sats)`,
     };
   }
 
   // Categorize UTXOs
   const categories = {
-    fresh: [] as UtxoInfo[],           // Not in cache at all
-    sameSpell: [] as UtxoInfo[],       // In cache with same spell (can retry)
-    burned: [] as UtxoInfo[],          // In cache with different spell
-    unconfirmed: [] as UtxoInfo[],     // Unconfirmed (prefer these)
+    fresh: [] as UtxoInfo[], // Not in cache at all
+    sameSpell: [] as UtxoInfo[], // In cache with same spell (can retry)
+    burned: [] as UtxoInfo[], // In cache with different spell
+    unconfirmed: [] as UtxoInfo[], // Unconfirmed (prefer these)
   };
 
   for (const utxo of eligible) {
@@ -526,13 +524,13 @@ export function selectBestUtxo(
   // Priority selection
   if (categories.unconfirmed.length > 0) {
     // Check if unconfirmed is also fresh
-    const freshUnconfirmed = categories.unconfirmed.find(u =>
-      categories.fresh.some(f => f.txid === u.txid && f.vout === u.vout)
+    const freshUnconfirmed = categories.unconfirmed.find((u) =>
+      categories.fresh.some((f) => f.txid === u.txid && f.vout === u.vout)
     );
     if (freshUnconfirmed) {
       return {
         utxo: freshUnconfirmed,
-        reason: 'Fresh unconfirmed UTXO (best choice)'
+        reason: 'Fresh unconfirmed UTXO (best choice)',
       };
     }
   }
@@ -540,21 +538,20 @@ export function selectBestUtxo(
   if (categories.fresh.length > 0) {
     return {
       utxo: categories.fresh[0],
-      reason: 'Fresh UTXO not in prover cache'
+      reason: 'Fresh UTXO not in prover cache',
     };
   }
 
   if (categories.sameSpell.length > 0) {
     return {
       utxo: categories.sameSpell[0],
-      reason: 'UTXO with matching spell (retry)'
+      reason: 'UTXO with matching spell (retry)',
     };
   }
 
   // All UTXOs are burned
   return {
     utxo: null,
-    reason: `All ${eligible.length} eligible UTXOs are reserved for different spells. ` +
-            `Get new BTC or wait for cache to expire.`
+    reason: `All ${eligible.length} eligible UTXOs are reserved for different spells. Get new BTC or wait for cache to expire.`,
   };
 }

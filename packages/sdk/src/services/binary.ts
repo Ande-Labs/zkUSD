@@ -2,6 +2,7 @@
 //
 // The Charms prover requires app binaries to prove spells.
 // Binaries are keyed by VK (verification key) and base64 encoded.
+// SECURITY: All binaries are hash-verified before use to prevent MITM attacks.
 
 export interface BinaryConfig {
   /** VK (verification key) of the app */
@@ -10,6 +11,12 @@ export interface BinaryConfig {
   url: string;
   /** App name for logging */
   name: string;
+  /**
+   * Expected SHA-256 hash of the binary (hex string).
+   * If provided, the binary will be verified against this hash.
+   * SECURITY: Always provide this for production binaries.
+   */
+  expectedHash?: string;
 }
 
 export interface BinaryCache {
@@ -94,7 +101,19 @@ export class BinaryService {
   }
 
   /**
+   * Compute SHA-256 hash of binary data
+   */
+  private async computeHash(bytes: Uint8Array): Promise<string> {
+    // Explicitly cast to ArrayBuffer for TypeScript compatibility
+    const hashBuffer = await crypto.subtle.digest('SHA-256', bytes.buffer as ArrayBuffer);
+    return Array.from(new Uint8Array(hashBuffer))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  /**
    * Fetch binary and encode as base64
+   * SECURITY: Verifies SHA-256 hash if expectedHash is provided
    */
   private async fetchAndEncode(config: BinaryConfig): Promise<string> {
     try {
@@ -106,6 +125,30 @@ export class BinaryService {
 
       const arrayBuffer = await response.arrayBuffer();
       const bytes = new Uint8Array(arrayBuffer);
+
+      // SECURITY: Verify hash if provided
+      if (config.expectedHash) {
+        const actualHash = await this.computeHash(bytes);
+        if (actualHash.toLowerCase() !== config.expectedHash.toLowerCase()) {
+          console.error(
+            `[BinaryService] SECURITY: Hash mismatch for ${config.name}!\n` +
+            `  Expected: ${config.expectedHash}\n` +
+            `  Actual:   ${actualHash}`
+          );
+          throw new Error(
+            `Binary hash verification failed for ${config.name}. ` +
+            `This could indicate a tampered or corrupted binary. ` +
+            `Expected: ${config.expectedHash.slice(0, 16)}..., Got: ${actualHash.slice(0, 16)}...`
+          );
+        }
+        console.log(`[BinaryService] Hash verified for ${config.name}: ${actualHash.slice(0, 16)}...`);
+      } else {
+        // Warn in development if no hash is provided
+        console.warn(
+          `[BinaryService] WARNING: No expectedHash provided for ${config.name}. ` +
+          `Binary integrity cannot be verified. Add expectedHash for production use.`
+        );
+      }
 
       // Convert to base64
       const base64 = this.uint8ArrayToBase64(bytes);

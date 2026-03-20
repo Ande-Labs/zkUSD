@@ -7,6 +7,10 @@
  * @see https://docs.charms.dev/concepts/why/
  */
 
+// Declare browser globals for Node.js compatibility
+declare const window: { localStorage?: Storage } | undefined;
+declare const localStorage: Storage | undefined;
+
 // Storage keys
 const STORAGE_KEY = 'zkusd:vaults';
 const STORAGE_VERSION = 1;
@@ -94,7 +98,7 @@ export class VaultStorage {
 
     try {
       const key = `${STORAGE_KEY}:${this.ownerAddress}`;
-      const raw = localStorage.getItem(key);
+      const raw = localStorage!.getItem(key);
 
       if (!raw) {
         return this.createEmpty();
@@ -153,7 +157,7 @@ export class VaultStorage {
         lastSyncBlock: this.data.lastSyncBlock,
       };
 
-      localStorage.setItem(key, JSON.stringify(serializable));
+      localStorage!.setItem(key, JSON.stringify(serializable));
     } catch (error) {
       console.error('[VaultStorage] Failed to save:', error);
     }

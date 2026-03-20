@@ -50,7 +50,7 @@ export interface DemoResult {
 
 const DEFAULT_CONFIG: DemoConfig = {
   proofTime: 12000, // 12 seconds - realistic for ZK proof
-  signTime: 3000,   // 3 seconds - wallet interaction
+  signTime: 3000, // 3 seconds - wallet interaction
   broadcastTime: 5000, // 5 seconds - network propagation
   shouldSucceed: true,
 };
@@ -157,7 +157,7 @@ function generateVaultId(): string {
  * Execute the demo flow with callbacks for progress updates
  */
 export async function executeDemoFlow(
-  params: {
+  _params: {
     collateralSats: bigint;
     debtRaw: bigint;
     address: string;
@@ -381,8 +381,7 @@ export function toggleDemoMode(): boolean {
   if (isDemoMode()) {
     disableDemoMode();
     return false;
-  } else {
-    enableDemoMode();
-    return true;
   }
+  enableDemoMode();
+  return true;
 }

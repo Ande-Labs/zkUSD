@@ -2,24 +2,90 @@
 
 import { TokenBalanceCard } from '@/components/token';
 import { Button, ICRBadge, Skeleton } from '@/components/ui';
-import { AdjustVaultModal, CloseVaultModal } from '@/components/vault';
+import { AdjustVaultModalLazy, CloseVaultModalLazy } from '@/components/vault';
 import { useUserDeposit } from '@/features/stability-pool';
 import { useTokenBalance } from '@/features/token';
 import { usePrice } from '@/hooks/use-price';
 import { calculateICR, formatBTC, formatZkUSD } from '@/lib/utils';
-import { type TrackedVault, useVaultsStore } from '@/stores/vaults';
-import { useWallet } from '@/stores/wallet';
+import { type TrackedVault, useVaultsByOwner } from '@/stores/vaults';
+import { useWallet, useWalletAddress, useWalletConnection } from '@/stores/wallet';
 import { motion } from 'framer-motion';
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
-export function PositionsSummary() {
-  const { isConnected, connect, address, publicKey } = useWallet();
-  const allVaults = useVaultsStore((s) => s.vaults);
-  const vaults = useMemo(
-    () => allVaults.filter((v) => v.owner === (publicKey || '')),
-    [allVaults, publicKey]
+// ============================================================================
+// Memoized Vault Card Component
+// ============================================================================
+
+interface VaultCardProps {
+  vault: TrackedVault;
+  icr: number;
+  index: number;
+  onManage: (vault: TrackedVault) => void;
+  onClose: (vault: TrackedVault) => void;
+}
+
+const VaultCard = memo(function VaultCard({
+  vault,
+  icr,
+  index,
+  onManage,
+  onClose,
+}: VaultCardProps) {
+  const handleManage = useCallback(() => onManage(vault), [onManage, vault]);
+  const handleClose = useCallback(() => onClose(vault), [onClose, vault]);
+
+  return (
+    <motion.div
+      key={vault.id}
+      initial={{ opacity: 0, x: -10 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ delay: index * 0.1 }}
+      className="p-4 bg-zinc-800 rounded-xl border border-zinc-700"
+    >
+      <div className="flex items-center justify-between mb-3">
+        <span className="text-xs font-mono text-zinc-500">Vault #{vault.id.slice(0, 8)}</span>
+        <ICRBadge icr={icr} />
+      </div>
+      <div className="grid grid-cols-2 gap-4 text-sm">
+        <div>
+          <span className="text-zinc-500">Collateral</span>
+          <p className="font-mono text-white">{formatBTC(Number(vault.collateral))}</p>
+        </div>
+        <div>
+          <span className="text-zinc-500">Debt</span>
+          <p className="font-mono text-white">{formatZkUSD(vault.debt)}</p>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-2">
+        <Button size="sm" variant="outline" className="flex-1" onClick={handleManage}>
+          Manage
+        </Button>
+        <Button size="sm" variant="ghost" className="flex-1" onClick={handleClose}>
+          Close
+        </Button>
+      </div>
+    </motion.div>
   );
+});
+
+// ============================================================================
+// Vault with ICR - Pre-calculated data structure
+// ============================================================================
+
+interface VaultWithICR {
+  vault: TrackedVault;
+  icr: number;
+}
+
+export function PositionsSummary() {
+  // Use optimized selectors to prevent unnecessary re-renders
+  const { isConnected, connect } = useWalletConnection();
+  const { address, publicKey } = useWalletAddress();
+
+  // Use optimized vault selector that filters by owner
+  const vaults = useVaultsByOwner(publicKey);
+
   const { data: spDeposit, isLoading: spLoading } = useUserDeposit();
   const { data: priceData } = usePrice();
   const {
@@ -27,6 +93,16 @@ export function PositionsSummary() {
     totalBalance: tokenTotalBalance,
     hasBalance: hasTokenBalance,
   } = useTokenBalance();
+
+  // Memoize ICR calculations for all vaults - expensive calculation
+  const vaultsWithICR = useMemo<VaultWithICR[]>(() => {
+    if (!priceData) return vaults.map((vault) => ({ vault, icr: 0 }));
+
+    return vaults.map((vault) => ({
+      vault,
+      icr: calculateICR(vault.collateral, vault.debt, priceData.price),
+    }));
+  }, [vaults, priceData]);
 
   // Modal state
   const [selectedVault, setSelectedVault] = useState<TrackedVault | null>(null);
@@ -64,6 +140,7 @@ export function PositionsSummary() {
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
+            aria-hidden="true"
           >
             <path
               strokeLinecap="round"
@@ -120,58 +197,16 @@ export function PositionsSummary() {
             {hasVaults && (
               <div className="space-y-3">
                 <h4 className="text-sm font-medium text-zinc-400">Vaults</h4>
-                {vaults.map((vault, index) => {
-                  const icr = priceData
-                    ? calculateICR(vault.collateral, vault.debt, priceData.price)
-                    : 0;
-
-                  return (
-                    <motion.div
-                      key={vault.id}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: index * 0.1 }}
-                      className="p-4 bg-zinc-800 rounded-xl border border-zinc-700"
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-mono text-zinc-500">
-                          Vault #{vault.id.slice(0, 8)}
-                        </span>
-                        <ICRBadge icr={icr} />
-                      </div>
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <span className="text-zinc-500">Collateral</span>
-                          <p className="font-mono text-white">
-                            {formatBTC(Number(vault.collateral))}
-                          </p>
-                        </div>
-                        <div>
-                          <span className="text-zinc-500">Debt</span>
-                          <p className="font-mono text-white">{formatZkUSD(vault.debt)}</p>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="flex-1"
-                          onClick={() => handleManageVault(vault)}
-                        >
-                          Manage
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="flex-1"
-                          onClick={() => handleCloseVault(vault)}
-                        >
-                          Close
-                        </Button>
-                      </div>
-                    </motion.div>
-                  );
-                })}
+                {vaultsWithICR.map(({ vault, icr }, index) => (
+                  <VaultCard
+                    key={vault.id}
+                    vault={vault}
+                    icr={icr}
+                    index={index}
+                    onManage={handleManageVault}
+                    onClose={handleCloseVault}
+                  />
+                ))}
               </div>
             )}
 
@@ -236,10 +271,10 @@ export function PositionsSummary() {
         )}
       </div>
 
-      {/* Modals */}
+      {/* Lazy-loaded Modals - only loaded when opened */}
       {selectedVault && (
         <>
-          <AdjustVaultModal
+          <AdjustVaultModalLazy
             isOpen={isAdjustModalOpen}
             onClose={() => {
               setIsAdjustModalOpen(false);
@@ -247,7 +282,7 @@ export function PositionsSummary() {
             }}
             vault={selectedVault}
           />
-          <CloseVaultModal
+          <CloseVaultModalLazy
             isOpen={isCloseModalOpen}
             onClose={() => {
               setIsCloseModalOpen(false);

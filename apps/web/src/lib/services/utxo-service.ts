@@ -157,10 +157,7 @@ class UtxoService {
   /**
    * Select the best single UTXO for a given amount
    */
-  async selectUtxo(
-    address: string,
-    minValue: number
-  ): Promise<UtxoSelectionResult> {
+  async selectUtxo(address: string, minValue: number): Promise<UtxoSelectionResult> {
     const { available, reserved, total } = await this.getCategorizedUtxos(address);
 
     // No UTXOs at all
@@ -202,8 +199,9 @@ class UtxoService {
       return {
         utxo: null,
         status: 'insufficient_funds',
-        message: `Largest available UTXO is ${(largestAvailable / 1e8).toFixed(6)} BTC, ` +
-                 `but you need ${(minValue / 1e8).toFixed(6)} BTC.`,
+        message:
+          `Largest available UTXO is ${(largestAvailable / 1e8).toFixed(6)} BTC, ` +
+          `but you need ${(minValue / 1e8).toFixed(6)} BTC.`,
         availableUtxos: available,
         reservedUtxos: reserved,
       };
@@ -211,15 +209,12 @@ class UtxoService {
 
     // All UTXOs are reserved
     const nextAvailableAt = reserved.length > 0 ? reserved[0].availableAt : undefined;
-    const waitTime = nextAvailableAt
-      ? Math.ceil((nextAvailableAt - Date.now()) / 60000)
-      : 60;
+    const waitTime = nextAvailableAt ? Math.ceil((nextAvailableAt - Date.now()) / 60000) : 60;
 
     return {
       utxo: null,
       status: 'all_reserved',
-      message: `All your UTXOs are temporarily reserved. ` +
-               `The first one will be available in ~${waitTime} minutes.`,
+      message: `All your UTXOs are temporarily reserved. The first one will be available in ~${waitTime} minutes.`,
       nextAvailableAt,
       availableUtxos: [],
       reservedUtxos: reserved,
@@ -249,9 +244,7 @@ class UtxoService {
     // All reserved
     if (available.length === 0) {
       const nextAvailableAt = reserved.length > 0 ? reserved[0].availableAt : undefined;
-      const waitTime = nextAvailableAt
-        ? Math.ceil((nextAvailableAt - Date.now()) / 60000)
-        : 60;
+      const waitTime = nextAvailableAt ? Math.ceil((nextAvailableAt - Date.now()) / 60000) : 60;
 
       return {
         collateralUtxo: null,
@@ -293,7 +286,8 @@ class UtxoService {
         collateralUtxo: null,
         feeUtxo: null,
         status: 'need_split',
-        message: `You have one large UTXO. Split it to have separate UTXOs for collateral and fees.`,
+        message:
+          'You have one large UTXO. Split it to have separate UTXOs for collateral and fees.',
       };
     }
 
@@ -316,8 +310,9 @@ class UtxoService {
       collateralUtxo: null,
       feeUtxo: null,
       status: 'insufficient_funds',
-      message: `Insufficient funds. You have ${(totalAvailable / 1e8).toFixed(6)} BTC ` +
-               `but need ${(totalRequired / 1e8).toFixed(6)} BTC.`,
+      message:
+        `Insufficient funds. You have ${(totalAvailable / 1e8).toFixed(6)} BTC ` +
+        `but need ${(totalRequired / 1e8).toFixed(6)} BTC.`,
     };
   }
 

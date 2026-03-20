@@ -62,14 +62,20 @@ export const useTokenBalanceStore = create<TokenBalanceStore>()(
         getItem: (name) => {
           const str = localStorage.getItem(name);
           if (!str) return null;
-          const parsed = JSON.parse(str);
-          return {
-            ...parsed,
-            state: {
-              ...parsed.state,
-              balances: parsed.state.balances.map(deserializeBalance),
-            },
-          };
+          try {
+            const parsed = JSON.parse(str);
+            return {
+              ...parsed,
+              state: {
+                ...parsed.state,
+                balances: parsed.state.balances.map(deserializeBalance),
+              },
+            };
+          } catch {
+            // Invalid JSON in localStorage - clear corrupted data
+            localStorage.removeItem(name);
+            return null;
+          }
         },
         setItem: (name, value) => {
           const serialized = {

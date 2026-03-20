@@ -13,10 +13,10 @@
 
 import { getClient } from '@/lib/sdk';
 import {
-  savePendingSpell,
-  getPendingSpell,
   clearPendingSpell,
   generateSpellHash,
+  getPendingSpell,
+  savePendingSpell,
 } from '@/lib/spell-cache';
 import type { Spell } from '@zkusd/sdk';
 import type { UtxoInfo } from './utxo-service';
@@ -122,14 +122,14 @@ class SpellService {
         spellHash: generateSpellHash(pending.spell),
         collateralUtxo: {
           txid: pending.collateralUtxoId.split(':')[0],
-          vout: parseInt(pending.collateralUtxoId.split(':')[1], 10),
+          vout: Number.parseInt(pending.collateralUtxoId.split(':')[1], 10),
           value: 0, // We don't store this, will be refetched if needed
           confirmed: true,
           id: pending.collateralUtxoId,
         },
         feeUtxo: {
           txid: pending.feeUtxoId.split(':')[0],
-          vout: parseInt(pending.feeUtxoId.split(':')[1], 10),
+          vout: Number.parseInt(pending.feeUtxoId.split(':')[1], 10),
           value: 0,
           confirmed: true,
           id: pending.feeUtxoId,
@@ -164,7 +164,7 @@ class SpellService {
     const client = getClient();
 
     // Get frozen values (use provided or fetch new)
-    const values = frozenValues ?? await this.fetchCurrentValues();
+    const values = frozenValues ?? (await this.fetchCurrentValues());
 
     console.log('[SpellService] Building spell with frozen values:', {
       btcPrice: values.btcPrice,

@@ -23,3 +23,6 @@ export {
   DemoToggleButton,
   useDemoKeyboardShortcut,
 } from './demo-indicator';
+
+// Points Toast
+export { PointsToast, usePointsToast, type PointsToastProps } from './points-toast';

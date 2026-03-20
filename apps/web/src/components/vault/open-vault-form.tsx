@@ -1,11 +1,11 @@
 'use client';
 
 import { Button, ICRBadge, Input, MaxButton } from '@/components/ui';
+import { InterestRateSelector } from '@/components/vault/interest-rate-selector';
 import { UtxoStatus, WalletPreparation } from '@/components/wallet';
 import { useOpenVault, useOpenVaultDemo, useVaultMetrics } from '@/features/vault';
-import { usePrice } from '@/hooks/use-price';
+import { useDemoMode, usePrice } from '@/hooks';
 import { PROTOCOL } from '@/lib/constants';
-import { isDemoMode } from '@/lib/services';
 import { formatBTC, formatUSD, formatZkUSD } from '@/lib/utils';
 import { useWallet } from '@/stores/wallet';
 import { motion } from 'framer-motion';
@@ -15,11 +15,8 @@ export function OpenVaultForm() {
   const { isConnected, balance, connect } = useWallet();
   const { data: priceData } = usePrice();
 
-  // Demo mode detection - checked once on mount for hook selection
-  const [isDemo, setIsDemo] = useState(false);
-  useEffect(() => {
-    setIsDemo(isDemoMode());
-  }, []);
+  // Demo mode detection
+  const { isDemoMode: isDemo } = useDemoMode();
 
   // Call both hooks (React requires unconditional hook calls)
   const realVault = useOpenVault();
@@ -152,11 +149,14 @@ export function OpenVaultForm() {
     }
   }, [metrics.isValid, isConnected, connect, openVault, collateralSats, debtRaw, interestRateBps]);
 
-  // Calculate USD values for display
-  const collateralUSD = priceData ? (Number(collateralSats) / 1e8) * priceData.price : 0;
+  // Calculate USD values for display (memoized)
+  const collateralUSD = useMemo(
+    () => (priceData ? (Number(collateralSats) / 1e8) * priceData.price : 0),
+    [priceData, collateralSats]
+  );
 
-  // Get button text based on state
-  const getButtonText = () => {
+  // Get button text based on state (memoized)
+  const buttonText = useMemo(() => {
     if (!isConnected) return 'Connect Wallet';
     if (isWaiting) {
       const timeLeft = getTimeUntilAvailable();
@@ -165,7 +165,7 @@ export function OpenVaultForm() {
     if (isSubmitting) return statusMessage || 'Processing...';
     if (!metrics.isValid) return metrics.validationError || 'Enter Amounts';
     return 'Open Vault';
-  };
+  }, [isConnected, isWaiting, getTimeUntilAvailable, isSubmitting, statusMessage, metrics.isValid, metrics.validationError]);
 
   // Show wallet preparation if needed
   if (showPreparation && preparationCollateral > 0) {
@@ -250,38 +250,11 @@ export function OpenVaultForm() {
       </div>
 
       {/* Interest Rate Selector - Liquity V2 Style */}
-      <div>
-        <div className="flex justify-between items-center mb-2">
-          <span className="text-sm text-zinc-400">Interest Rate (APR)</span>
-          <span className="text-xs text-zinc-500">
-            Lower rate = first in line for redemptions
-          </span>
-        </div>
-        <div className="flex gap-2">
-          {[
-            { label: '0.5%', value: 50 },
-            { label: '1%', value: 100 },
-            { label: '2%', value: 200 },
-            { label: '5%', value: 500 },
-          ].map((rate) => (
-            <button
-              key={rate.value}
-              type="button"
-              onClick={() => setInterestRateBps(rate.value)}
-              className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors ${
-                interestRateBps === rate.value
-                  ? 'bg-primary text-black'
-                  : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-              }`}
-            >
-              {rate.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-zinc-500 mt-2">
-          Higher rates protect you from redemptions. Lower rates mean cheaper borrowing but higher redemption risk.
-        </p>
-      </div>
+      <InterestRateSelector
+        selectedRate={interestRateBps}
+        onRateChange={setInterestRateBps}
+        disabled={isSubmitting}
+      />
 
       {/* Metrics Display */}
       {(collateralSats > 0n || debtRaw > 0n) && (
@@ -424,7 +397,7 @@ export function OpenVaultForm() {
         loading={isSubmitting}
         disabled={(isConnected && !metrics.isValid) || isWaiting}
       >
-        {getButtonText()}
+        {buttonText}
       </Button>
     </div>
   );

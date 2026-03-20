@@ -14,6 +14,8 @@ export interface ZkUsdClientConfig {
   network: Network;
   charmsApiUrl?: string;
   bitcoinRpcUrl?: string;
+  /** Disable strict prover response validation (for testing) */
+  strictProverValidation?: boolean;
 }
 
 const NETWORK_CONFIGS: Record<Network, NetworkConfig> = {
@@ -60,6 +62,7 @@ export class ZkUsdClient {
     this.bitcoin = new BitcoinApiService(config.network, config.bitcoinRpcUrl);
     this.prover = new ProverService(config.network, {
       apiUrl: config.charmsApiUrl,
+      strictValidation: config.strictProverValidation ?? true,
     });
 
     // Initialize domain services

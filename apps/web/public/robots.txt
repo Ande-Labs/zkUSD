@@ -1,5 +1,5 @@
 # zkUSD Robots.txt
-# https://zkusd.finance
+# https://zkusd.io
 
 User-agent: *
 Allow: /
@@ -8,4 +8,4 @@ Allow: /
 Disallow: /api/
 
 # Sitemap location
-Sitemap: https://zkusd.finance/sitemap.xml
+Sitemap: https://zkusd.io/sitemap.xml

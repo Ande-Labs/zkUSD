@@ -3,57 +3,38 @@ import { expect, test } from '@playwright/test';
 test.describe('Home Page', () => {
   test('should load the home page', async ({ page }) => {
     await page.goto('/');
+    await page.waitForLoadState('networkidle');
 
-    // Check that the page title or heading contains zkUSD
-    await expect(page.locator('h1')).toContainText(/Bitcoin|zkUSD/i);
+    // Check that the page has the zkUSD title/heading
+    const heading = page.locator('h1');
+    await expect(heading).toContainText('Stablecoin', { timeout: 10000 });
   });
 
-  test('should display protocol stats', async ({ page }) => {
+  test('should display zkUSD logo in header', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
 
-    // Check for BTC Price stat (one of the protocol stats)
-    const btcPriceLabel = page.locator('text=BTC Price').first();
-    await expect(btcPriceLabel).toBeVisible({ timeout: 10000 });
-
-    // Check for Total Value Locked stat
-    const tvlLabel = page.locator('text=Total Value Locked').first();
-    await expect(tvlLabel).toBeVisible({ timeout: 10000 });
+    // Check for zkUSD logo text
+    const logo = page.locator('text=zkUSD').first();
+    await expect(logo).toBeVisible({ timeout: 10000 });
   });
 
-  test('should display vault dashboard tabs', async ({ page }) => {
+  test('should display Testnet4 badge', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
 
-    // Check for Open New Vault tab
-    const openVaultTab = page.locator('button:has-text("Open New Vault")').first();
-    await expect(openVaultTab).toBeVisible({ timeout: 10000 });
-
-    // Check for My Vaults tab
-    const myVaultsTab = page.locator('button:has-text("My Vaults")').first();
-    await expect(myVaultsTab).toBeVisible({ timeout: 10000 });
+    // Check for Testnet4 badge
+    const testnetBadge = page.locator('text=Testnet4').first();
+    await expect(testnetBadge).toBeVisible({ timeout: 10000 });
   });
 
-  test('should show connect wallet button in header', async ({ page }) => {
+  test('should display connect wallet button in header', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
 
     // Look for connect wallet button
-    const connectButton = page.locator('button:has-text("Connect")').first();
+    const connectButton = page.locator('button:has-text("Connect Wallet")').first();
     await expect(connectButton).toBeVisible({ timeout: 10000 });
-  });
-
-  test('should display contract status section', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForLoadState('networkidle');
-
-    // Check for Contract Status heading
-    const contractStatus = page.locator('text=Contract Status').first();
-    await expect(contractStatus).toBeVisible({ timeout: 10000 });
-
-    // Check for Price Oracle contract
-    const priceOracle = page.locator('text=Price Oracle').first();
-    await expect(priceOracle).toBeVisible({ timeout: 10000 });
   });
 
   test('should display How It Works section', async ({ page }) => {
@@ -65,16 +46,24 @@ test.describe('Home Page', () => {
     await expect(howItWorks).toBeVisible({ timeout: 10000 });
   });
 
-  test('should display Protocol Parameters section', async ({ page }) => {
+  test('should display Explorer link', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
 
-    // Check for Protocol Parameters section
-    const protocolParams = page.locator('text=Protocol Parameters').first();
-    await expect(protocolParams).toBeVisible({ timeout: 10000 });
+    // Check for Explorer link
+    const explorerLink = page.locator('a[href="/explorer"]').first();
+    await expect(explorerLink).toBeVisible({ timeout: 10000 });
+  });
 
-    // Check for Min Collateral Ratio
-    const minCR = page.locator('text=Min Collateral Ratio').first();
-    await expect(minCR).toBeVisible({ timeout: 10000 });
+  test('should navigate to Explorer page', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+
+    // Click Explorer link
+    const explorerLink = page.locator('a[href="/explorer"]').first();
+    await explorerLink.click();
+
+    // Should navigate to explorer
+    await page.waitForURL('/explorer');
   });
 });

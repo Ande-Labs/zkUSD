@@ -205,14 +205,14 @@ export function useAdjustVault() {
             errorMessage.toLowerCase().includes('cancelled') ||
             errorMessage.toLowerCase().includes('denied')
           ) {
+            setStatus('error');
+            setError('Transaction signing was cancelled');
             throw new Error('Transaction signing was cancelled');
           }
-          console.warn(
-            '[AdjustVault] PSBT signing failed, using original transactions:',
-            errorMessage
-          );
-          signedCommitTx = proveResult.commitTx;
-          signedSpellTx = proveResult.spellTx;
+          // SECURITY: Never broadcast unsigned transactions - require valid signature
+          setStatus('error');
+          setError(`Wallet signing failed: ${errorMessage}`);
+          throw new Error(`Wallet signing failed: ${errorMessage}`);
         }
 
         setStatus('broadcasting');

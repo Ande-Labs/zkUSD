@@ -2,7 +2,13 @@
 
 export { ZkUsdClient, type ZkUsdClientConfig } from './client';
 export { VaultService } from './vault';
-export { OracleService } from './oracle';
+export {
+  OracleService,
+  validatePrice,
+  isPriceTimestampStale,
+  PRICE_SECURITY_CONFIG,
+} from './oracle';
+export type { PriceValidation, PriceHistoryEntry } from './oracle';
 export { StabilityPoolService } from './stability-pool';
 export { StakingService } from './staking';
 export { SpellBuilder } from './spell-builder';
@@ -71,6 +77,16 @@ export type {
   BinaryConfig,
   BinaryCache,
 } from './services';
+
+// Environment validation
+export {
+  validateSdkEnv,
+  validateSdkEnvOrThrow,
+  buildSdkConfig,
+  getDefaultProverUrl,
+  getDefaultMempoolUrl,
+} from './env-validation';
+export type { SdkEnvValidationResult, SdkEnvConfig } from './env-validation';
 
 // Re-export types for convenience
 export * from '@zkusd/types';

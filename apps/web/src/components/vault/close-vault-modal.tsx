@@ -2,10 +2,10 @@
 
 import { Button, ICRBadge, Modal } from '@/components/ui';
 import { useCloseVault, useCloseVaultDemo, useVaultMetrics } from '@/features/vault';
-import { isDemoMode } from '@/lib/services';
+import { useDemoMode } from '@/hooks';
 import { formatBTC, formatZkUSD } from '@/lib/utils';
 import type { TrackedVault } from '@/stores/vaults';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 
 interface CloseVaultModalProps {
   isOpen: boolean;
@@ -15,10 +15,7 @@ interface CloseVaultModalProps {
 
 export function CloseVaultModal({ isOpen, onClose, vault }: CloseVaultModalProps) {
   // Demo mode detection
-  const [isDemo, setIsDemo] = useState(false);
-  useEffect(() => {
-    setIsDemo(isDemoMode());
-  }, []);
+  const { isDemoMode: isDemo } = useDemoMode();
 
   // Call both hooks (React requires unconditional hook calls)
   const realClose = useCloseVault();
@@ -103,6 +100,7 @@ export function CloseVaultModal({ isOpen, onClose, vault }: CloseVaultModalProps
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
+                aria-hidden="true"
               >
                 <path
                   strokeLinecap="round"
@@ -128,6 +126,7 @@ export function CloseVaultModal({ isOpen, onClose, vault }: CloseVaultModalProps
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
+                aria-hidden="true"
               >
                 <path
                   strokeLinecap="round"

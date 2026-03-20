@@ -81,7 +81,7 @@ export function useStabilityPoolStateDemo() {
 const demoDeposits = new Map<string, UserDepositDemo>();
 
 export function useUserDepositDemo() {
-  const { address, isConnected } = useWallet();
+  const { address } = useWallet();
 
   const deposit = address ? demoDeposits.get(address) : null;
 

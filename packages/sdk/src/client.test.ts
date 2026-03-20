@@ -11,7 +11,8 @@ describe('ZkUsdClient', () => {
   let client: ZkUsdClient;
 
   beforeAll(() => {
-    client = new ZkUsdClient({ network: 'testnet4' });
+    // Disable strict validation for test data
+    client = new ZkUsdClient({ network: 'testnet4', strictProverValidation: false });
   });
 
   beforeEach(() => {

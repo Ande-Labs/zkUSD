@@ -1,7 +1,7 @@
 // Testnet4 Deployment Configuration
 // Generated from deployments/testnet4/deployment-config.json
 //
-// STATUS: V9 - TOKEN V8 + VAULTMANAGER V6 DEPLOYED 2026-01-26
+// STATUS: V10 - Second mint completed 2026-03-19 (TX e3b4b44a...)
 // - Token V8: VK-based matching (matches_app) for deploy identity transition
 // - VaultManager V6: VK-based matching + Token V8 app_id
 // - SetMinter V4: VaultManager V6 authorized as Token V8 minter
@@ -35,6 +35,10 @@ export const TESTNET4_SET_MINTER_TX =
 export const TESTNET4_FIRST_MINT_TX =
   'f5a19de4e1297fd681711b912c61dc5514aea2676aafce4737b377267ef6167d';
 
+/** Second mint TX (10 zkUSD on block 126596) */
+export const TESTNET4_SECOND_MINT_TX =
+  'e3b4b44a2d763370f4c96eacf05a8eef0234b75e406be3f4cc34bbc29ce86c2c';
+
 export const TESTNET4_CONFIG: NetworkDeployment = {
   network: 'testnet4',
   charmsVersion: 9,
@@ -63,7 +67,7 @@ export const TESTNET4_CONFIG: NetworkDeployment = {
       appRef:
         'n/a2a55bf3131001674e2dfc952944d870aab7b5eddf929c1bde1f1e739c230770/395ceff8ff029ff4399fb158859cf7e59a6b1b7383306d2229bcf20e014201c4',
       spellTx: '574e778f7dd27ac1985f24b956b926b10190f69c374019ba9aba60a459d8a394',
-      stateUtxo: 'f5a19de4e1297fd681711b912c61dc5514aea2676aafce4737b377267ef6167d:2',
+      stateUtxo: 'e3b4b44a2d763370f4c96eacf05a8eef0234b75e406be3f4cc34bbc29ce86c2c:2',
       status: 'confirmed',
       wasmPath: '/wasm/zkusd-token-app.wasm',
     },
@@ -75,7 +79,7 @@ export const TESTNET4_CONFIG: NetworkDeployment = {
       appRef:
         'n/e6564c00d5ea8cb8226c7c334ab7089c806149debe1382c75c1909f447290b3c/5d4f82322c90250b7db0402449708c6871627c38139f17df3806d0926de9367b',
       spellTx: 'eb13f9b9d0ed1eb8160b7e0732ad03ca0473cb3e3ed5e3b7936630e7a4c4d261',
-      stateUtxo: 'f5a19de4e1297fd681711b912c61dc5514aea2676aafce4737b377267ef6167d:0',
+      stateUtxo: 'e3b4b44a2d763370f4c96eacf05a8eef0234b75e406be3f4cc34bbc29ce86c2c:0',
       status: 'confirmed',
       wasmPath: '/wasm/zkusd-vault-manager-app.wasm',
     },
@@ -106,15 +110,15 @@ export const TESTNET4_CONFIG: NetworkDeployment = {
     redemptionFeeFloorBps: 50, // 0.5%
   },
 
-  // Post-mint protocol state snapshot (from TX f5a19de4...)
-  // Updated after first successful mint on 2026-01-26
+  // Post-mint protocol state snapshot (from TX e3b4b44a...)
+  // Updated after second mint on 2026-03-19
   protocolState: {
-    totalCollateral: 500_000, // 0.005 BTC (500k sats)
-    totalDebt: 1_200_000_000, // 12 zkUSD (10 debt + 2 liquidation reserve)
-    activeVaultCount: 1,
+    totalCollateral: 1_000_000, // 0.01 BTC (1M sats)
+    totalDebt: 2_400_000_000, // 24 zkUSD (20 debt + 4 liquidation reserve)
+    activeVaultCount: 2,
     baseRate: 50, // 0.5% base rate
-    lastFeeUpdateBlock: 120228,
-    tokenTotalSupply: 1_000_000_000, // 10 zkUSD minted
+    lastFeeUpdateBlock: 126596,
+    tokenTotalSupply: 2_000_000_000, // 20 zkUSD minted
   },
 };
 

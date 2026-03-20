@@ -7,11 +7,16 @@ const originalFetch = global.fetch;
 // Mock fetch
 const mockFetch = vi.fn();
 
+// Valid mock transaction hex (version 2 + marker + flag + content)
+// At least 100 chars, even length, starts with valid version
+const MOCK_VALID_TX = '02000000' + 'ab'.repeat(100);
+
 describe('ProverService', () => {
   let service: ProverService;
 
   beforeAll(() => {
-    service = new ProverService('testnet4');
+    // Disable strict validation for legacy tests
+    service = new ProverService('testnet4', { strictValidation: false });
   });
 
   beforeEach(() => {
@@ -275,7 +280,7 @@ describe('ProverService', () => {
         text: async () => 'Server error',
       });
 
-      // Second call succeeds
+      // Second call succeeds with valid tx hex (strictValidation is disabled)
       mockFetch.mockResolvedValueOnce({
         ok: true,
         json: async () => ['abc123', 'def456'],
@@ -357,5 +362,147 @@ describe('ProverError', () => {
   it('should work without status code', () => {
     const error = new ProverError('Test error', 'INVALID_REQUEST');
     expect(error.statusCode).toBeUndefined();
+  });
+});
+
+describe('Prover Response Validation', () => {
+  let service: ProverService;
+
+  beforeEach(() => {
+    service = new ProverService('testnet4', { strictValidation: true });
+    mockFetch.mockReset();
+    global.fetch = mockFetch;
+  });
+
+  const validSpell: Spell = {
+    version: 1,
+    apps: {},
+    ins: [{ utxo: 'txid:0' }],
+    outs: [{ address: 'tb1qtest' }],
+  };
+
+  const validRequest: ProveRequest = {
+    spell: validSpell,
+    binaries: {},
+    prev_txs: ['0100000001...'],
+    funding_utxo: 'txid:0',
+    funding_utxo_value: 10000,
+    change_address: 'tb1qtest',
+    fee_rate: 10,
+  };
+
+  // Create a valid-looking transaction hex (starts with version 01000000)
+  const createValidTxHex = (length: number = 200): string => {
+    // Version (4 bytes) + marker (optional) + flag (optional) + inputs + outputs + locktime
+    const version = '01000000';
+    const padding = 'a'.repeat(Math.max(0, length - version.length));
+    return version + padding;
+  };
+
+  describe('strict validation mode', () => {
+    it('should enable strict validation by default', () => {
+      expect(service.isStrictValidationEnabled()).toBe(true);
+    });
+
+    it('should allow disabling strict validation', () => {
+      service.setStrictValidation(false);
+      expect(service.isStrictValidationEnabled()).toBe(false);
+    });
+
+    it('should accept valid transaction format with strict validation', async () => {
+      const validCommitTx = createValidTxHex(300);
+      const validSpellTx = createValidTxHex(400);
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => [validCommitTx, validSpellTx],
+      });
+
+      const result = await service.prove(validRequest);
+      expect(result.commitTx).toBe(validCommitTx);
+      expect(result.spellTx).toBe(validSpellTx);
+    });
+  });
+
+  describe('transaction length validation', () => {
+    it('should reject transactions that are too short', async () => {
+      const shortTx = '01000000aa'; // Too short
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => [shortTx, shortTx],
+      });
+
+      await expect(service.prove(validRequest)).rejects.toThrow('too short');
+    });
+  });
+
+  describe('transaction version validation', () => {
+    it('should accept version 1 transactions', async () => {
+      const v1Tx = createValidTxHex(200);
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => [v1Tx, v1Tx],
+      });
+
+      const result = await service.prove(validRequest);
+      expect(result.commitTx.startsWith('01000000')).toBe(true);
+    });
+
+    it('should accept version 2 transactions', async () => {
+      const v2Tx = '02000000' + 'a'.repeat(192);
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => [v2Tx, v2Tx],
+      });
+
+      const result = await service.prove(validRequest);
+      expect(result.commitTx.startsWith('02000000')).toBe(true);
+    });
+
+    it('should reject invalid version transactions', async () => {
+      const invalidVersionTx = '03000000' + 'a'.repeat(192); // Version 3 is invalid
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => [invalidVersionTx, invalidVersionTx],
+      });
+
+      await expect(service.prove(validRequest)).rejects.toThrow('Invalid commit transaction version');
+    });
+  });
+
+  describe('hex format validation', () => {
+    it('should reject odd-length hex strings', async () => {
+      // Create tx with odd length (version + odd padding)
+      const oddLengthTx = '01000000' + 'a'.repeat(193); // Odd total length
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => [oddLengthTx, oddLengthTx],
+      });
+
+      await expect(service.prove(validRequest)).rejects.toThrow('odd number of hex characters');
+    });
+  });
+
+  describe('wrapped response format', () => {
+    it('should handle bitcoin-wrapped response format', async () => {
+      const validTx = createValidTxHex(200);
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          { bitcoin: validTx },
+          { bitcoin: validTx },
+        ],
+      });
+
+      const result = await service.prove(validRequest);
+      expect(result.commitTx).toBe(validTx);
+      expect(result.spellTx).toBe(validTx);
+    });
   });
 });

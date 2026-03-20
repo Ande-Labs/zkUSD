@@ -268,10 +268,9 @@ export function useOpenVault() {
             );
             throw new Error('Transaction signing was cancelled');
           }
-          // Try using unsigned transactions as fallback
-          console.warn('[OpenVault] PSBT signing failed, using original:', errorMessage);
-          signedCommitTx = proveResult.commitTx;
-          signedSpellTx = proveResult.spellTx;
+          // SECURITY: Never broadcast unsigned transactions - require valid signature
+          setCtx((prev) => handleError(prev, `Wallet signing failed: ${errorMessage}`, 'signing_failed'));
+          throw new Error(`Wallet signing failed: ${errorMessage}`);
         }
 
         setCtx(transitionToBroadcasting);

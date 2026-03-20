@@ -29,7 +29,7 @@ import { TESTNET4_CONFIG } from '../packages/config/src/testnet4';
 // ============================================================================
 
 const MEMPOOL_API = 'https://mempool.space/testnet4/api';
-const PROVER_URL = 'https://v9.charms.dev/spells/prove';
+const PROVER_URL = 'https://v11.charms.dev/spells/prove';
 const SPELL_VERSION = 9;
 const LIQUIDATION_RESERVE = 200_000_000; // 2 zkUSD (8 decimals)
 const TOKEN_DECIMALS = 1e8;
@@ -361,9 +361,9 @@ async function main() {
       },
     },
     ins: [
-      { utxo_id: config.contracts.vaultManager.stateUtxo, charms: { '$00': currentVmState } },
-      { utxo_id: collateralUtxoId, charms: {} },
-      { utxo_id: config.contracts.zkusdToken.stateUtxo, charms: { '$02': tokenState } },
+      { utxo: config.contracts.vaultManager.stateUtxo, charms: { '$00': currentVmState } },
+      { utxo: collateralUtxoId, charms: {} },
+      { utxo: config.contracts.zkusdToken.stateUtxo, charms: { '$02': tokenState } },
     ],
     outs: [
       { address: config.addresses.outputAddress, charms: { '$00': updatedVmState } },
@@ -410,8 +410,17 @@ async function main() {
     uniqueTxids.map(txid => fetchText(`${MEMPOOL_API}/tx/${txid}/hex`))
   );
 
+  // Transform spell for prover API: utxo -> utxo_id
+  const transformedSpell = {
+    ...spell,
+    ins: spell.ins.map((input: { utxo: string; charms: Record<string, unknown> }) => ({
+      utxo_id: input.utxo,
+      charms: input.charms,
+    })),
+  };
+
   const proveRequest = {
-    spell,
+    spell: transformedSpell,
     binaries,
     prev_txs: prevTxsHex.map(hex => ({ bitcoin: hex })),
     funding_utxo: feeUtxoId,

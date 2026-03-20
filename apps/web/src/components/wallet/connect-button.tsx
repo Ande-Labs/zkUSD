@@ -50,6 +50,7 @@ export function ConnectButton() {
     return (
       <div className="relative">
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             setShowMenu(!showMenu);
@@ -102,6 +103,7 @@ export function ConnectButton() {
 
               <div className="p-2" role="group">
                 <button
+                  type="button"
                   role="menuitem"
                   onClick={() => {
                     navigator.clipboard.writeText(address);
@@ -123,6 +125,7 @@ export function ConnectButton() {
                   View on Explorer
                 </a>
                 <button
+                  type="button"
                   role="menuitem"
                   onClick={() => {
                     disconnect();

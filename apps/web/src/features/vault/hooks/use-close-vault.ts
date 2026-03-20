@@ -63,7 +63,7 @@ export function useCloseVault() {
 
         // For zero-debt vaults, we can close without zkUSD
         // The vault NFT is burned and collateral is returned
-        const currentBlock = await client.getBlockHeight();
+        const _currentBlock = await client.getBlockHeight();
 
         // Build close spell (simplified for zero-debt vault)
         const spell = await client.vault.buildCloseVaultSpell({
@@ -161,14 +161,14 @@ export function useCloseVault() {
             errorMessage.toLowerCase().includes('cancelled') ||
             errorMessage.toLowerCase().includes('denied')
           ) {
+            setStatus('error');
+            setError('Transaction signing was cancelled');
             throw new Error('Transaction signing was cancelled');
           }
-          console.warn(
-            '[CloseVault] PSBT signing failed, using original transactions:',
-            errorMessage
-          );
-          signedCommitTx = proveResult.commitTx;
-          signedSpellTx = proveResult.spellTx;
+          // SECURITY: Never broadcast unsigned transactions - require valid signature
+          setStatus('error');
+          setError(`Wallet signing failed: ${errorMessage}`);
+          throw new Error(`Wallet signing failed: ${errorMessage}`);
         }
 
         setStatus('broadcasting');

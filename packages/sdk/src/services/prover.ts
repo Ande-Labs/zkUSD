@@ -68,18 +68,43 @@ export interface ProverConfig {
   retryDelayMs?: number;
   /** Enable verbose logging */
   verbose?: boolean;
+  /** Enable strict response validation (default: true) */
+  strictValidation?: boolean;
 }
+
+// ============================================================================
+// Response Validation Types
+// ============================================================================
+
+export interface ProverResponseValidation {
+  isValid: boolean;
+  errors: string[];
+  warnings: string[];
+}
+
+// ============================================================================
+// Response Validation Constants
+// ============================================================================
+
+const RESPONSE_VALIDATION = {
+  // Minimum transaction hex length (even a simple tx is ~200 chars)
+  MIN_TX_HEX_LENGTH: 100,
+  // Maximum transaction hex length (safety bound - 1MB)
+  MAX_TX_HEX_LENGTH: 2_000_000,
+  // Transaction must start with version bytes (01000000 or 02000000)
+  VALID_TX_VERSIONS: ['01000000', '02000000'],
+} as const;
 
 // ============================================================================
 // Constants
 // ============================================================================
 
 // Fallback URLs if config package doesn't provide endpoints
-// v9 prover for Charms v0.11.1 (spell version 9)
+// v11 prover for Charms v0.11+ (spell version 11)
 const FALLBACK_PROVER_URLS: Record<Network, string[]> = {
-  mainnet: ['https://v9.charms.dev/spells/prove', 'https://v8.charms.dev/spells/prove'],
-  testnet4: ['https://v9.charms.dev/spells/prove', 'https://v8.charms.dev/spells/prove'],
-  signet: ['https://v9.charms.dev/spells/prove'],
+  mainnet: ['https://v11.charms.dev/spells/prove', 'https://v9.charms.dev/spells/prove'],
+  testnet4: ['https://v11.charms.dev/spells/prove', 'https://v9.charms.dev/spells/prove'],
+  signet: ['https://v11.charms.dev/spells/prove'],
   regtest: ['http://localhost:17784/spells/prove'],
 };
 
@@ -104,6 +129,7 @@ export class ProverService {
   private retries: number;
   private retryDelayMs: number;
   private verbose: boolean;
+  private strictValidation: boolean;
 
   // Track endpoint health for smart routing
   private endpointHealth: Map<string, { failures: number; lastFailure?: Date }> = new Map();
@@ -114,6 +140,7 @@ export class ProverService {
     this.retries = config.retries ?? DEFAULT_CONFIG.retries;
     this.retryDelayMs = config.retryDelayMs ?? DEFAULT_CONFIG.retryDelayMs;
     this.verbose = config.verbose ?? DEFAULT_CONFIG.verbose;
+    this.strictValidation = config.strictValidation ?? true;
 
     // Get endpoints from config or use provided overrides
     if (config.endpoints && config.endpoints.length > 0) {
@@ -483,12 +510,104 @@ export class ProverService {
       throw new ProverError('Invalid transaction format in prover response', 'INVALID_RESPONSE');
     }
 
-    // Validate hex format
+    // Validate hex format (basic check)
     if (!/^[0-9a-fA-F]+$/.test(commitTx) || !/^[0-9a-fA-F]+$/.test(spellTx)) {
       throw new ProverError('Invalid hex format in prover response', 'INVALID_RESPONSE');
     }
 
+    // Enhanced validation if strict mode is enabled
+    if (this.strictValidation) {
+      const validation = this.validateTransactionResponse(commitTx, spellTx);
+      if (!validation.isValid) {
+        throw new ProverError(
+          `Prover response validation failed: ${validation.errors.join('; ')}`,
+          'INVALID_RESPONSE'
+        );
+      }
+
+      // Log warnings if any
+      if (validation.warnings.length > 0 && this.verbose) {
+        validation.warnings.forEach(w => this.log(`Warning: ${w}`));
+      }
+    }
+
     return { commitTx, spellTx };
+  }
+
+  /**
+   * Validate transaction response for security
+   * Checks structure, size bounds, and basic transaction format
+   */
+  private validateTransactionResponse(commitTx: string, spellTx: string): ProverResponseValidation {
+    const errors: string[] = [];
+    const warnings: string[] = [];
+
+    // Check minimum length
+    if (commitTx.length < RESPONSE_VALIDATION.MIN_TX_HEX_LENGTH) {
+      errors.push(`Commit transaction too short (${commitTx.length} chars, min: ${RESPONSE_VALIDATION.MIN_TX_HEX_LENGTH})`);
+    }
+    if (spellTx.length < RESPONSE_VALIDATION.MIN_TX_HEX_LENGTH) {
+      errors.push(`Spell transaction too short (${spellTx.length} chars, min: ${RESPONSE_VALIDATION.MIN_TX_HEX_LENGTH})`);
+    }
+
+    // Check maximum length (safety bound)
+    if (commitTx.length > RESPONSE_VALIDATION.MAX_TX_HEX_LENGTH) {
+      errors.push(`Commit transaction too large (${commitTx.length} chars, max: ${RESPONSE_VALIDATION.MAX_TX_HEX_LENGTH})`);
+    }
+    if (spellTx.length > RESPONSE_VALIDATION.MAX_TX_HEX_LENGTH) {
+      errors.push(`Spell transaction too large (${spellTx.length} chars, max: ${RESPONSE_VALIDATION.MAX_TX_HEX_LENGTH})`);
+    }
+
+    // Check transaction version (first 8 chars = 4 bytes = version in little-endian)
+    const commitVersion = commitTx.substring(0, 8);
+    const spellVersion = spellTx.substring(0, 8);
+
+    const validVersions: readonly string[] = RESPONSE_VALIDATION.VALID_TX_VERSIONS;
+    if (!validVersions.includes(commitVersion)) {
+      errors.push(`Invalid commit transaction version: ${commitVersion}`);
+    }
+    if (!validVersions.includes(spellVersion)) {
+      errors.push(`Invalid spell transaction version: ${spellVersion}`);
+    }
+
+    // Check for even length (valid hex must have even number of characters)
+    if (commitTx.length % 2 !== 0) {
+      errors.push('Commit transaction has odd number of hex characters');
+    }
+    if (spellTx.length % 2 !== 0) {
+      errors.push('Spell transaction has odd number of hex characters');
+    }
+
+    // Warnings for unusual but potentially valid cases
+    if (commitTx.length > 500_000) {
+      warnings.push(`Commit transaction is unusually large (${Math.floor(commitTx.length / 2)} bytes)`);
+    }
+    if (spellTx.length > 500_000) {
+      warnings.push(`Spell transaction is unusually large (${Math.floor(spellTx.length / 2)} bytes)`);
+    }
+
+    return {
+      isValid: errors.length === 0,
+      errors,
+      warnings,
+    };
+  }
+
+  /**
+   * Enable or disable strict response validation
+   */
+  setStrictValidation(enabled: boolean): void {
+    this.strictValidation = enabled;
+    if (!enabled) {
+      this.log('WARNING: Strict response validation DISABLED');
+    }
+  }
+
+  /**
+   * Check if strict validation is enabled
+   */
+  isStrictValidationEnabled(): boolean {
+    return this.strictValidation;
   }
 
   private sleep(ms: number): Promise<void> {

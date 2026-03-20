@@ -9,11 +9,18 @@
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
     "./vault": "./src/vault.ts",
-    "./oracle": "./src/oracle.ts"
+    "./oracle": "./src/oracle.ts",
+    "./stress-test": "./src/stress-test/index.ts"
+  },
+  "bin": {
+    "stress-test": "./src/stress-test/cli.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest",
+    "test:integration": "INTEGRATION_TEST=true vitest run --config vitest.integration.config.ts",
+    "test:stress": "vitest run src/stress-test/stress.test.ts",
+    "stress-test": "npx tsx src/stress-test/cli.ts",
     "clean": "rm -rf dist node_modules"
   },
   "dependencies": {

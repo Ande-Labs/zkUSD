@@ -1,7 +1,7 @@
 # zkUSD Protocol
 
 [![Bitcoin](https://img.shields.io/badge/Bitcoin-Testnet4-orange)](https://mempool.space/testnet4)
-[![Charms](https://img.shields.io/badge/Charms-v9-blue)](https://charms.dev)
+[![Charms](https://img.shields.io/badge/Charms-v11-blue)](https://charms.dev)
 [![License](https://img.shields.io/badge/License-MIT-green)](./LICENSE)
 
 **Bitcoin-native stablecoin protocol powered by zero-knowledge proofs via Charms**
@@ -103,7 +103,7 @@ Create `.env.local` in `apps/web/`:
 ```env
 NEXT_PUBLIC_NETWORK=testnet4
 NEXT_PUBLIC_DEMO_MODE=false
-NEXT_PUBLIC_PROVER_URL=https://v9.charms.dev/spells/prove
+NEXT_PUBLIC_PROVER_URL=https://v11.charms.dev/spells/prove
 ```
 
 ---

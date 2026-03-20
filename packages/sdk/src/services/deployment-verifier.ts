@@ -209,7 +209,7 @@ export class DeploymentVerifier {
         `${this.config.explorerApiUrl}/tx/${txid}`
       );
       if (!response.ok) return null;
-      return await response.json();
+      return (await response.json()) as TransactionInfo;
     } catch {
       return null;
     }
@@ -221,7 +221,7 @@ export class DeploymentVerifier {
         `${this.config.explorerApiUrl}/tx/${txid}/outspend/${vout}`
       );
       if (!response.ok) return null;
-      return await response.json();
+      return (await response.json()) as UtxoInfo;
     } catch {
       return null;
     }

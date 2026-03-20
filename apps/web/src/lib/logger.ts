@@ -21,7 +21,8 @@ interface LogEntry {
 
 // Check if we're in production
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
-const LOG_LEVEL = (process.env.NEXT_PUBLIC_LOG_LEVEL as LogLevel) || (IS_PRODUCTION ? 'warn' : 'debug');
+const LOG_LEVEL =
+  (process.env.NEXT_PUBLIC_LOG_LEVEL as LogLevel) || (IS_PRODUCTION ? 'warn' : 'debug');
 
 // Log level priority
 const LOG_LEVELS: Record<LogLevel, number> = {

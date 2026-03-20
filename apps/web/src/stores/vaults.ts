@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { useShallow } from 'zustand/react/shallow';
 
 export type VaultStatus = 'active' | 'closed' | 'liquidated';
 
@@ -74,6 +75,10 @@ interface VaultsStore {
   clearVaults: () => void;
 }
 
+// ============================================================================
+// Store
+// ============================================================================
+
 export const useVaultsStore = create<VaultsStore>()(
   persist(
     (set, get) => ({
@@ -103,18 +108,14 @@ export const useVaultsStore = create<VaultsStore>()(
       markPending: (id, txId) =>
         set((state) => ({
           vaults: state.vaults.map((v) =>
-            v.id === id
-              ? { ...v, pendingTxId: txId, localUpdatedAt: Date.now() }
-              : v
+            v.id === id ? { ...v, pendingTxId: txId, localUpdatedAt: Date.now() } : v
           ),
         })),
 
       clearPending: (id) =>
         set((state) => ({
           vaults: state.vaults.map((v) =>
-            v.id === id
-              ? { ...v, pendingTxId: undefined, localUpdatedAt: Date.now() }
-              : v
+            v.id === id ? { ...v, pendingTxId: undefined, localUpdatedAt: Date.now() } : v
           ),
         })),
 
@@ -137,18 +138,26 @@ export const useVaultsStore = create<VaultsStore>()(
     }),
     {
       name: 'zkusd-vaults',
+      // Skip hydration to prevent SSR mismatch
+      skipHydration: true,
       storage: {
         getItem: (name) => {
           const str = localStorage.getItem(name);
           if (!str) return null;
-          const parsed = JSON.parse(str);
-          return {
-            ...parsed,
-            state: {
-              ...parsed.state,
-              vaults: parsed.state.vaults.map(deserializeVault),
-            },
-          };
+          try {
+            const parsed = JSON.parse(str);
+            return {
+              ...parsed,
+              state: {
+                ...parsed.state,
+                vaults: parsed.state.vaults.map(deserializeVault),
+              },
+            };
+          } catch {
+            // Invalid JSON in localStorage - clear corrupted data
+            localStorage.removeItem(name);
+            return null;
+          }
         },
         setItem: (name, value) => {
           const serialized = {
@@ -165,3 +174,85 @@ export const useVaultsStore = create<VaultsStore>()(
     }
   )
 );
+
+// ============================================================================
+// Optimized Selectors - Use these for better performance
+// ============================================================================
+
+/**
+ * Select only the vaults array.
+ * This is the most common selector - use when you need to list vaults.
+ */
+export function useVaults() {
+  return useVaultsStore((state) => state.vaults);
+}
+
+/**
+ * Select vaults filtered by owner.
+ * More efficient than filtering in component.
+ */
+export function useVaultsByOwner(owner: string | null | undefined) {
+  return useVaultsStore((state) =>
+    owner ? state.vaults.filter((v) => v.owner === owner) : []
+  );
+}
+
+/**
+ * Select only active vaults.
+ */
+export function useActiveVaults() {
+  return useVaultsStore((state) => state.vaults.filter((v) => v.status === 'active'));
+}
+
+/**
+ * Select a single vault by ID.
+ */
+export function useVaultById(id: string | null | undefined) {
+  return useVaultsStore((state) =>
+    id ? state.vaults.find((v) => v.id === id) : undefined
+  );
+}
+
+/**
+ * Select only the mutation actions.
+ * Use when you only need to modify vaults, not read them.
+ */
+export function useVaultActions() {
+  return useVaultsStore(
+    useShallow((state) => ({
+      addVault: state.addVault,
+      updateVault: state.updateVault,
+      removeVault: state.removeVault,
+      markPending: state.markPending,
+      clearPending: state.clearPending,
+      updateVaultUtxo: state.updateVaultUtxo,
+      clearVaults: state.clearVaults,
+    }))
+  );
+}
+
+/**
+ * Select vault count - useful for badges/indicators.
+ */
+export function useVaultCount() {
+  return useVaultsStore((state) => state.vaults.length);
+}
+
+/**
+ * Select active vault count.
+ */
+export function useActiveVaultCount() {
+  return useVaultsStore((state) => state.vaults.filter((v) => v.status === 'active').length);
+}
+
+/**
+ * Generic selector for custom queries.
+ *
+ * @example
+ * const pendingVaults = useVaultsSelector(state =>
+ *   state.vaults.filter(v => v.pendingTxId)
+ * );
+ */
+export function useVaultsSelector<T>(selector: (state: VaultsStore) => T): T {
+  return useVaultsStore(selector);
+}

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { useShallow } from 'zustand/react/shallow';
 
 export type WalletType = 'unisat';
 
@@ -173,7 +174,94 @@ export const useWalletStore = create<WalletState>()(
   )
 );
 
-// Hook for easy access
+// ============================================================================
+// Optimized Selectors - Use these for better performance
+// ============================================================================
+
+/**
+ * Returns the full wallet state.
+ * Use specific selectors below for better performance when you don't need everything.
+ */
 export function useWallet() {
   return useWalletStore();
+}
+
+/**
+ * Returns only connection-related state.
+ * Use this when you only need to check if connected.
+ */
+export function useWalletConnection() {
+  return useWalletStore(
+    useShallow((state) => ({
+      isConnected: state.isConnected,
+      isConnecting: state.isConnecting,
+      connect: state.connect,
+      disconnect: state.disconnect,
+    }))
+  );
+}
+
+/**
+ * Returns only the wallet address and public key.
+ * Use this when you only need to display the address.
+ */
+export function useWalletAddress() {
+  return useWalletStore(
+    useShallow((state) => ({
+      address: state.address,
+      publicKey: state.publicKey,
+    }))
+  );
+}
+
+/**
+ * Returns only the balance-related state.
+ * Use this when you only need to display or check balance.
+ */
+export function useWalletBalance() {
+  return useWalletStore(
+    useShallow((state) => ({
+      balance: state.balance,
+      isLoadingBalance: state.isLoadingBalance,
+      refreshBalance: state.refreshBalance,
+    }))
+  );
+}
+
+/**
+ * Returns only the network state.
+ * Use this when you only need network information.
+ */
+export function useWalletNetwork() {
+  return useWalletStore(
+    useShallow((state) => ({
+      network: state.network,
+      setNetwork: state.setNetwork,
+    }))
+  );
+}
+
+/**
+ * Returns only the error state.
+ * Use this for error handling components.
+ */
+export function useWalletError() {
+  return useWalletStore(
+    useShallow((state) => ({
+      error: state.error,
+      setError: state.setError,
+    }))
+  );
+}
+
+/**
+ * Returns a single value from the wallet state.
+ * Most performant option when you only need one value.
+ *
+ * @example
+ * const isConnected = useWalletSelector(state => state.isConnected);
+ * const address = useWalletSelector(state => state.address);
+ */
+export function useWalletSelector<T>(selector: (state: WalletState) => T): T {
+  return useWalletStore(selector);
 }

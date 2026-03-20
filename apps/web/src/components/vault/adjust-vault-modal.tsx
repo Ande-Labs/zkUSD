@@ -2,12 +2,11 @@
 
 import { Button, ICRBadge, Input, MaxButton, Modal } from '@/components/ui';
 import { useAdjustVault, useAdjustVaultDemo, useVaultMetrics } from '@/features/vault';
-import { usePrice } from '@/hooks/use-price';
+import { useDemoMode, usePrice } from '@/hooks';
 import { PROTOCOL } from '@/lib/constants';
-import { isDemoMode } from '@/lib/services';
 import { formatBTC, formatUSD, formatZkUSD } from '@/lib/utils';
 import type { TrackedVault } from '@/stores/vaults';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 interface AdjustVaultModalProps {
   isOpen: boolean;
@@ -22,10 +21,7 @@ export function AdjustVaultModal({ isOpen, onClose, vault }: AdjustVaultModalPro
   const { data: priceData } = usePrice();
 
   // Demo mode detection
-  const [isDemo, setIsDemo] = useState(false);
-  useEffect(() => {
-    setIsDemo(isDemoMode());
-  }, []);
+  const { isDemoMode: isDemo } = useDemoMode();
 
   // Call both hooks (React requires unconditional hook calls)
   const realAdjust = useAdjustVault();
@@ -41,7 +37,7 @@ export function AdjustVaultModal({ isOpen, onClose, vault }: AdjustVaultModalPro
   // Parse amount
   const amountRaw = useMemo(() => {
     const parsed = Number.parseFloat(amountInput);
-    if (isNaN(parsed) || parsed <= 0) return 0n;
+    if (Number.isNaN(parsed) || parsed <= 0) return 0n;
     return BigInt(Math.floor(parsed * 1e8));
   }, [amountInput]);
 
@@ -149,14 +145,16 @@ export function AdjustVaultModal({ isOpen, onClose, vault }: AdjustVaultModalPro
         </div>
 
         {/* Mode Selector */}
-        <div className="flex gap-2">
+        <div className="flex gap-2" role="group" aria-label="Adjustment type">
           <button
+            type="button"
+            aria-pressed={mode === 'collateral'}
             onClick={() => {
               setMode('collateral');
               setDirection('add');
               setAmountInput('');
             }}
-            className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
+            className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
               mode === 'collateral'
                 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
                 : 'bg-zinc-800 text-zinc-400 hover:text-white'
@@ -165,12 +163,14 @@ export function AdjustVaultModal({ isOpen, onClose, vault }: AdjustVaultModalPro
             Collateral
           </button>
           <button
+            type="button"
+            aria-pressed={mode === 'debt'}
             onClick={() => {
               setMode('debt');
               setDirection('add');
               setAmountInput('');
             }}
-            className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
+            className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
               mode === 'debt'
                 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
                 : 'bg-zinc-800 text-zinc-400 hover:text-white'
@@ -181,10 +181,12 @@ export function AdjustVaultModal({ isOpen, onClose, vault }: AdjustVaultModalPro
         </div>
 
         {/* Direction Selector */}
-        <div className="flex gap-2">
+        <div className="flex gap-2" role="group" aria-label="Adjustment direction">
           <button
+            type="button"
+            aria-pressed={direction === 'add'}
             onClick={() => setDirection('add')}
-            className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
+            className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
               direction === 'add'
                 ? 'bg-green-500/20 text-green-400 border border-green-500/30'
                 : 'bg-zinc-800 text-zinc-400 hover:text-white'
@@ -193,8 +195,10 @@ export function AdjustVaultModal({ isOpen, onClose, vault }: AdjustVaultModalPro
             {mode === 'collateral' ? 'Add Collateral' : 'Borrow More'}
           </button>
           <button
+            type="button"
+            aria-pressed={direction === 'remove'}
             onClick={() => setDirection('remove')}
-            className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
+            className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
               direction === 'remove'
                 ? 'bg-red-500/20 text-red-400 border border-red-500/30'
                 : 'bg-zinc-800 text-zinc-400 hover:text-white'
@@ -207,14 +211,16 @@ export function AdjustVaultModal({ isOpen, onClose, vault }: AdjustVaultModalPro
         {/* Amount Input */}
         <div>
           <div className="flex justify-between items-center mb-2">
-            <label className="text-sm text-zinc-400">
+            <label htmlFor="adjust-amount" className="text-sm text-zinc-400">
               {mode === 'collateral' ? 'Amount (BTC)' : 'Amount (zkUSD)'}
             </label>
-            {mode === 'collateral' && direction === 'remove' && currentMetrics.maxWithdrawable > 0n && (
-              <span className="text-xs text-zinc-500">
-                Max: {formatBTC(Number(currentMetrics.maxWithdrawable))}
-              </span>
-            )}
+            {mode === 'collateral' &&
+              direction === 'remove' &&
+              currentMetrics.maxWithdrawable > 0n && (
+                <span className="text-xs text-zinc-500">
+                  Max: {formatBTC(Number(currentMetrics.maxWithdrawable))}
+                </span>
+              )}
             {mode === 'debt' && direction === 'add' && newMetrics.maxDebt > vault.debt && (
               <span className="text-xs text-zinc-500">
                 Max additional: {formatZkUSD(newMetrics.maxDebt - vault.debt)}
@@ -230,7 +236,9 @@ export function AdjustVaultModal({ isOpen, onClose, vault }: AdjustVaultModalPro
             onChange={(e) => setAmountInput(e.target.value)}
             error={validationError || undefined}
             rightElement={
-              mode === 'collateral' && direction === 'remove' && currentMetrics.maxWithdrawable > 0n ? (
+              mode === 'collateral' &&
+              direction === 'remove' &&
+              currentMetrics.maxWithdrawable > 0n ? (
                 <MaxButton
                   onClick={() =>
                     setAmountInput((Number(currentMetrics.maxWithdrawable) / 1e8).toFixed(8))

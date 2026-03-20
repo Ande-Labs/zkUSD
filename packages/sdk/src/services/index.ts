@@ -13,6 +13,7 @@ export type {
   ProveResponse,
   ProverConfig,
   ProverErrorCode,
+  ProverResponseValidation,
 } from './prover';
 
 export { BinaryService, getBinaryService } from './binary';

@@ -2,7 +2,7 @@
 
 import { getUtxoService } from '@/lib/services';
 import { useWallet } from '@/stores/wallet';
-import { useEffect, useState, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface UtxoStatusInfo {
   txid: string;
@@ -14,7 +14,7 @@ interface UtxoStatusInfo {
 }
 
 // Cache TTL is 1 hour (matching prover cache)
-const CACHE_TTL_MS = 60 * 60 * 1000;
+const _CACHE_TTL_MS = 60 * 60 * 1000;
 
 /**
  * Format remaining time until cache expiry
@@ -102,32 +102,36 @@ export function UtxoStatus() {
   return (
     <div className="rounded-lg border border-border bg-card p-4 text-sm">
       <div className="flex items-center justify-between mb-2">
-        <h4 className="font-medium">UTXO Status</h4>
+        <h4 className="font-medium" id="utxo-status-title">UTXO Status</h4>
         <button
+          type="button"
           onClick={refresh}
           disabled={loading}
-          className="px-2 py-1 text-xs hover:bg-muted rounded"
-          title="Refresh"
+          aria-label="Refresh UTXO status"
+          aria-busy={loading}
+          className="px-2 py-1 text-xs hover:bg-muted rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {loading ? '...' : 'Refresh'}
         </button>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2" role="region" aria-labelledby="utxo-status-title">
         {/* Available UTXOs */}
         <div className="flex items-center gap-2 text-muted-foreground">
-          <span className="text-green-500">●</span>
+          <span className="text-green-500" aria-hidden="true">●</span>
           <span>
             {availableUtxos.length} available ({(totalAvailable / 1e8).toFixed(6)} BTC)
           </span>
+          <span className="sr-only">status: available</span>
         </div>
 
         {/* Reserved UTXOs with expiry timer */}
         {reservedUtxos.length > 0 && (
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-muted-foreground">
-              <span className="text-yellow-500">●</span>
+              <span className="text-yellow-500" aria-hidden="true">●</span>
               <span>{reservedUtxos.length} reserved</span>
+              <span className="sr-only">status: temporarily unavailable</span>
             </div>
             {earliestExpiry > 0 && (
               <div className="flex items-center gap-1 text-xs text-yellow-600">
@@ -140,8 +144,11 @@ export function UtxoStatus() {
         {/* Toggle details */}
         {reservedUtxos.length > 0 && (
           <button
+            type="button"
             onClick={() => setShowDetails(!showDetails)}
-            className="text-xs text-primary hover:underline"
+            aria-expanded={showDetails}
+            aria-controls="utxo-details"
+            className="text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
           >
             {showDetails ? 'Hide details' : 'Show expiry times'}
           </button>
@@ -149,7 +156,7 @@ export function UtxoStatus() {
 
         {/* Detailed view with expiry timers */}
         {showDetails && reservedUtxos.length > 0 && (
-          <div className="mt-2 p-2 bg-muted/50 rounded text-xs space-y-2">
+          <div id="utxo-details" className="mt-2 p-2 bg-muted/50 rounded text-xs space-y-2">
             <p className="text-muted-foreground">
               Reserved UTXOs will become available automatically:
             </p>

@@ -208,7 +208,7 @@ export async function preflightCheck(params: {
     );
 
     if (response.ok) {
-      const data = await response.json();
+      const data = (await response.json()) as { spent?: boolean };
       if (data.spent) {
         issues.push(
           `State UTXO ${txid.slice(0, 8)}...:${vout} has been spent. ` +

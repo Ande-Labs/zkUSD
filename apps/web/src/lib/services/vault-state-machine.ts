@@ -17,8 +17,8 @@
  * - error: Operation failed
  */
 
-import type { UtxoInfo, UtxoPairResult } from './utxo-service';
 import type { SpellContext } from './spell-service';
+import type { UtxoInfo, UtxoPairResult } from './utxo-service';
 
 // ============================================================================
 // Types
@@ -66,16 +66,17 @@ export interface VaultResult {
 }
 
 export type ErrorType =
-  | 'utxo_burned'         // UTXO rejected by prover cache
-  | 'insufficient_funds'  // Not enough BTC
-  | 'need_split'          // Need to split UTXO
-  | 'no_utxos'           // No UTXOs available
-  | 'all_reserved'       // All UTXOs temporarily reserved
-  | 'network_error'      // Network/prover unreachable
-  | 'user_rejected'      // User rejected signing
-  | 'broadcast_failed'   // Transaction broadcast failed
-  | 'validation_error'   // Invalid parameters
-  | 'unknown';           // Unknown error
+  | 'utxo_burned' // UTXO rejected by prover cache
+  | 'insufficient_funds' // Not enough BTC
+  | 'need_split' // Need to split UTXO
+  | 'no_utxos' // No UTXOs available
+  | 'all_reserved' // All UTXOs temporarily reserved
+  | 'network_error' // Network/prover unreachable
+  | 'user_rejected' // User rejected signing
+  | 'signing_failed' // Wallet signing failed
+  | 'broadcast_failed' // Transaction broadcast failed
+  | 'validation_error' // Invalid parameters
+  | 'unknown'; // Unknown error
 
 // ============================================================================
 // State Machine Logic
@@ -210,10 +211,7 @@ export function handleSpellBuilt(
 /**
  * Update proving progress
  */
-export function updateProvingProgress(
-  ctx: VaultStateContext,
-  message: string
-): VaultStateContext {
+export function updateProvingProgress(ctx: VaultStateContext, message: string): VaultStateContext {
   return {
     ...ctx,
     progress: 50,
@@ -248,10 +246,7 @@ export function transitionToBroadcasting(ctx: VaultStateContext): VaultStateCont
 /**
  * Handle success
  */
-export function handleSuccess(
-  ctx: VaultStateContext,
-  result: VaultResult
-): VaultStateContext {
+export function handleSuccess(ctx: VaultStateContext, result: VaultResult): VaultStateContext {
   return {
     ...ctx,
     state: 'success',
@@ -314,6 +309,8 @@ function getErrorStatusMessage(errorType: ErrorType): string {
       return 'Network error';
     case 'user_rejected':
       return 'Transaction rejected';
+    case 'signing_failed':
+      return 'Wallet signing failed';
     case 'broadcast_failed':
       return 'Broadcast failed';
     case 'validation_error':
@@ -338,10 +335,7 @@ export function parseErrorType(error: string): ErrorType {
     return 'utxo_burned';
   }
 
-  if (
-    lowerError.includes('insufficient') ||
-    lowerError.includes('not enough')
-  ) {
+  if (lowerError.includes('insufficient') || lowerError.includes('not enough')) {
     return 'insufficient_funds';
   }
 

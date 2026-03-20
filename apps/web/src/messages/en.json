@@ -1,0 +1,196 @@
+{
+  "common": {
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close",
+    "tryAgain": "Try Again",
+    "refreshPage": "Refresh Page",
+    "processing": "Processing...",
+    "balance": "Balance",
+    "available": "Available",
+    "max": "MAX",
+    "min": "MIN",
+    "amount": "Amount",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "view": "View",
+    "copy": "Copy",
+    "copied": "Copied!"
+  },
+  "navigation": {
+    "home": "Home",
+    "explorer": "Explorer",
+    "docs": "Documentation",
+    "github": "GitHub"
+  },
+  "wallet": {
+    "connect": "Connect",
+    "connectWallet": "Connect Wallet",
+    "connecting": "Connecting...",
+    "disconnect": "Disconnect",
+    "connected": "Connected",
+    "copyAddress": "Copy Address",
+    "viewOnExplorer": "View on Explorer",
+    "addressCopied": "Address copied to clipboard",
+    "walletMenu": "Wallet menu: {address}, Balance: {balance}"
+  },
+  "vault": {
+    "openVault": "Open Vault",
+    "closeVault": "Close Vault",
+    "adjustVault": "Adjust Vault",
+    "manageVault": "Manage",
+    "collateral": "Collateral",
+    "collateralBtc": "Collateral (BTC)",
+    "debt": "Debt",
+    "totalDebt": "Total Debt",
+    "icr": "Collateral Ratio",
+    "currentIcr": "Current ICR",
+    "newIcr": "New ICR",
+    "liquidationPrice": "Liquidation Price",
+    "openingFee": "Opening Fee (1%)",
+    "interestRate": "Interest Rate",
+    "interestRateApr": "Interest Rate (APR)",
+    "accruedInterest": "Accrued Interest",
+    "borrowZkusd": "Borrow (zkUSD)",
+    "minDebt": "Min",
+    "maxDebt": "Max",
+    "enterAmounts": "Enter Amounts",
+    "addCollateral": "Add Collateral",
+    "removeCollateral": "Remove Collateral",
+    "borrowMore": "Borrow More",
+    "repayDebt": "Repay Debt",
+    "confirmAdjustment": "Confirm Adjustment",
+    "repayDebtFirst": "Repay Debt First",
+    "vaultId": "Vault #{id}",
+    "noDebt": "This vault has no debt",
+    "cannotCloseWithDebt": "Cannot close vault with debt",
+    "needToRepay": "You need to repay {amount} to close this vault. Debt repayment requires a Charms indexer to locate your zkUSD tokens.",
+    "readyToClose": "Ready to close",
+    "willRecover": "This vault has no debt. You will recover {amount} BTC.",
+    "youWillReceive": "You Will Receive",
+    "currentCollateral": "Current Collateral",
+    "currentDebt": "Current Debt",
+    "newCollateral": "New Collateral",
+    "newDebt": "New Debt",
+    "afterAdjustment": "After Adjustment",
+    "amountBtc": "Amount (BTC)",
+    "amountZkusd": "Amount (zkUSD)",
+    "maxAdditional": "Max additional: {amount}",
+    "cannotRemoveMore": "Cannot remove more collateral than deposited",
+    "wouldMakeUndercollateralized": "Would make vault undercollateralized",
+    "debtRepaymentRequiresIndexer": "Debt repayment requires zkUSD tokens (needs Charms indexer)",
+    "wouldExceedCapacity": "Would exceed maximum borrowing capacity",
+    "minimumDebt": "Minimum debt is {amount} zkUSD",
+    "addMoreCollateral": "Add more collateral to borrow minimum {amount} zkUSD",
+    "interestRateInfo": "Lower rate = first in line for redemptions",
+    "interestRateProtection": "Higher rates protect you from redemptions. Lower rates mean cheaper borrowing but higher redemption risk."
+  },
+  "vaultStatus": {
+    "buildingSpell": "Building transaction...",
+    "proving": "Generating ZK proof...",
+    "signing": "Sign in wallet...",
+    "broadcasting": "Broadcasting...",
+    "waiting": "Waiting ({time})"
+  },
+  "stabilityPool": {
+    "title": "Stability Pool",
+    "deposit": "Deposit",
+    "withdraw": "Withdraw",
+    "yourPosition": "Your Position",
+    "deposited": "Deposited",
+    "depositAmount": "Deposit Amount (zkUSD)",
+    "withdrawAmount": "Withdraw Amount (zkUSD)",
+    "totalPoolDeposits": "Total Pool Deposits",
+    "liquidationRewards": "Liquidation Rewards",
+    "btcRewards": "BTC Rewards",
+    "depositZkusd": "Deposit zkUSD",
+    "withdrawZkusd": "Withdraw zkUSD",
+    "claim": "Claim {amount} BTC",
+    "noActiveDeposit": "No active deposit",
+    "addMore": "Add More",
+    "info": {
+      "earnBtc": "Earn BTC from liquidated vaults proportionally to your deposit",
+      "depositsMayBeUsed": "Deposits may be used to absorb debt during liquidations",
+      "withdrawAnytime": "Withdraw anytime with accumulated rewards"
+    },
+    "needZkusd": "To deposit, you need zkUSD tokens. Open a vault first to mint zkUSD against your BTC collateral."
+  },
+  "positions": {
+    "title": "Your Positions",
+    "vaults": "Vaults",
+    "zkusdTokens": "zkUSD Tokens",
+    "noActivePositions": "No active positions",
+    "openVaultOrDeposit": "Open a vault to borrow zkUSD or deposit to the Stability Pool to start earning.",
+    "connectToView": "Connect your wallet to view and manage your vaults and deposits.",
+    "trackedLocally": "Positions are tracked locally in this browser. Full position tracking requires a Charms indexer."
+  },
+  "utxo": {
+    "temporarilyReserved": "UTXO Temporarily Reserved",
+    "reservedInCache": "Your UTXO is reserved in the prover cache. It will become available in {time}.",
+    "canWaitOrGetNew": "You can wait for it to expire, or get new BTC to try again.",
+    "dismissAndTry": "Dismiss and try with different amounts"
+  },
+  "errors": {
+    "somethingWentWrong": "Something went wrong",
+    "unexpectedError": "An unexpected error occurred. Please try again or refresh the page.",
+    "transactionCancelled": "Transaction Cancelled",
+    "userRejected": "Transaction was rejected by the user"
+  },
+  "home": {
+    "title": "Bitcoin-Native Stablecoin",
+    "subtitle": "Mint zkUSD by depositing BTC as collateral. Powered by zero-knowledge proofs on Bitcoin via Charms Protocol.",
+    "howItWorks": "How It Works",
+    "steps": {
+      "connect": {
+        "title": "Connect",
+        "description": "Link your Unisat wallet to Bitcoin Testnet4"
+      },
+      "deposit": {
+        "title": "Deposit",
+        "description": "Add BTC as collateral (min 110% ratio)"
+      },
+      "mint": {
+        "title": "Mint",
+        "description": "Borrow zkUSD stablecoins against your BTC"
+      },
+      "repay": {
+        "title": "Repay",
+        "description": "Return zkUSD + fee to unlock collateral"
+      }
+    }
+  },
+  "footer": {
+    "protocolParameters": "Protocol Parameters",
+    "minCollateralRatio": "Min Collateral Ratio",
+    "criticalRatio": "Critical Ratio",
+    "minDebt": "Min Debt",
+    "liquidationBonus": "Liquidation Bonus",
+    "resources": "Resources",
+    "blockExplorer": "Block Explorer",
+    "aboutZkusd": "About zkUSD",
+    "aboutDescription": "Bitcoin-native stablecoin protocol powered by zero-knowledge proofs. Mint zkUSD by depositing BTC as collateral, no bridges or custodians required.",
+    "builtWith": "Built with Charms on Bitcoin",
+    "allRightsReserved": "All rights reserved.",
+    "deployedOn": "Deployed on Bitcoin Testnet4"
+  },
+  "protocol": {
+    "testnet": "Testnet4",
+    "btcPrice": "BTC Price",
+    "totalCollateral": "Total Collateral",
+    "totalDebt": "Total Debt",
+    "systemIcr": "System ICR"
+  },
+  "demo": {
+    "mode": "Demo Mode",
+    "enable": "Enable Demo Mode",
+    "disable": "Disable Demo Mode",
+    "banner": "Demo Mode Active - Transactions are simulated"
+  },
+  "modal": {
+    "close": "Close modal"
+  }
+}

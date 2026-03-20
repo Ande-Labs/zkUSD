@@ -45,7 +45,7 @@ export function useStabilityPoolDeposit() {
   const queryClient = useQueryClient();
 
   const depositFn = useCallback(
-    async (amount: bigint): Promise<null> => {
+    async (_amount: bigint): Promise<null> => {
       if (!isConnected || !address || !publicKey) {
         throw new Error('Wallet not connected');
       }
@@ -96,7 +96,7 @@ export function useStabilityPoolWithdraw() {
   const queryClient = useQueryClient();
 
   const withdrawFn = useCallback(
-    async (amount: bigint): Promise<null> => {
+    async (_amount: bigint): Promise<null> => {
       if (!isConnected || !address) {
         throw new Error('Wallet not connected');
       }
@@ -139,23 +139,20 @@ export function useStabilityPoolClaimGains() {
   const { address, isConnected } = useWallet();
   const queryClient = useQueryClient();
 
-  const claimFn = useCallback(
-    async (): Promise<null> => {
-      if (!isConnected || !address) {
-        throw new Error('Wallet not connected');
-      }
+  const claimFn = useCallback(async (): Promise<null> => {
+    if (!isConnected || !address) {
+      throw new Error('Wallet not connected');
+    }
 
-      // Claiming gains requires finding the deposit UTXO via indexer
-      // The gains are sent to the user's address in the same transaction
-      toast.info('Claiming rewards requires deposit UTXO', {
-        id: 'sp-claim',
-        description: 'This feature requires a Charms indexer to locate your deposit.',
-      });
+    // Claiming gains requires finding the deposit UTXO via indexer
+    // The gains are sent to the user's address in the same transaction
+    toast.info('Claiming rewards requires deposit UTXO', {
+      id: 'sp-claim',
+      description: 'This feature requires a Charms indexer to locate your deposit.',
+    });
 
-      return null;
-    },
-    [isConnected, address]
-  );
+    return null;
+  }, [isConnected, address]);
 
   const mutation = useMutation({
     mutationFn: claimFn,

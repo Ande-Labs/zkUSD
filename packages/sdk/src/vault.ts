@@ -104,24 +104,153 @@ function safeToNumber(value: bigint, fieldName: string): number {
 }
 
 /**
+ * Compute SHA-256 hash of a string.
+ * Uses Web Crypto API for cryptographic security.
+ *
+ * @param input - String to hash
+ * @returns 64-character hex string (32 bytes)
+ */
+async function sha256(input: string): Promise<string> {
+  const data = new TextEncoder().encode(input);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/**
+ * SHA-256 constants (first 32 bits of fractional parts of cube roots of first 64 primes)
+ */
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+]);
+
+/**
+ * Right rotate a 32-bit integer
+ */
+function rotr(n: number, bits: number): number {
+  return ((n >>> bits) | (n << (32 - bits))) >>> 0;
+}
+
+/**
+ * Synchronous SHA-256 implementation.
+ * Produces the same output as Web Crypto's SHA-256.
+ *
+ * @param input - String to hash
+ * @returns 64-character hex string (32 bytes)
+ */
+function sha256Sync(input: string): string {
+  // Convert string to UTF-8 bytes
+  const utf8 = new TextEncoder().encode(input);
+  const msgLen = utf8.length;
+
+  // Pre-processing: Pad message to multiple of 512 bits (64 bytes)
+  // message + 1 byte (0x80) + padding + 8 bytes (length)
+  const paddedLen = Math.ceil((msgLen + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLen);
+  padded.set(utf8);
+  padded[msgLen] = 0x80;
+
+  // Append message length in bits as 64-bit big-endian
+  const bitLen = BigInt(msgLen) * 8n;
+  const view = new DataView(padded.buffer);
+  view.setBigUint64(paddedLen - 8, bitLen, false);
+
+  // Initialize hash values (first 32 bits of fractional parts of square roots of first 8 primes)
+  let h0 = 0x6a09e667 >>> 0;
+  let h1 = 0xbb67ae85 >>> 0;
+  let h2 = 0x3c6ef372 >>> 0;
+  let h3 = 0xa54ff53a >>> 0;
+  let h4 = 0x510e527f >>> 0;
+  let h5 = 0x9b05688c >>> 0;
+  let h6 = 0x1f83d9ab >>> 0;
+  let h7 = 0x5be0cd19 >>> 0;
+
+  // Process each 512-bit (64-byte) chunk
+  for (let chunkStart = 0; chunkStart < paddedLen; chunkStart += 64) {
+    // Create message schedule array
+    const w = new Uint32Array(64);
+
+    // Copy chunk into first 16 words (big-endian)
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(chunkStart + i * 4, false);
+    }
+
+    // Extend the first 16 words into the remaining 48 words
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+
+    // Initialize working variables
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+
+    // Main compression loop
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+
+    // Add compressed chunk to current hash value
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+    h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0;
+    h7 = (h7 + h) >>> 0;
+  }
+
+  // Produce the final hash value (big-endian)
+  return [h0, h1, h2, h3, h4, h5, h6, h7]
+    .map(v => v.toString(16).padStart(8, '0'))
+    .join('');
+}
+
+/**
  * Generate vault ID from funding UTXO (deterministic).
  *
- * In production, this should use a proper cryptographic hash (SHA256).
- * For MVP, uses a simple deterministic hash.
+ * Uses SHA-256 for cryptographic security, preventing collision attacks.
  *
  * @param fundingUtxo - The UTXO used to create the vault (txid:vout)
  * @returns 64-character hex string (32 bytes)
  */
 function generateVaultId(fundingUtxo: string): string {
-  const input = `vault:${fundingUtxo}`;
-  let hash = 0;
-  for (let i = 0; i < input.length; i++) {
-    const char = input.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash;
-  }
-  const hexPart = Math.abs(hash).toString(16).padStart(16, '0');
-  return hexPart.repeat(4); // 64 chars = 32 bytes
+  // Use synchronous SHA-256 for compatibility with existing sync callers
+  return sha256Sync(`vault:${fundingUtxo}`);
+}
+
+/**
+ * Generate vault ID asynchronously (preferred when possible).
+ * Uses Web Crypto API for maximum security.
+ *
+ * @param fundingUtxo - The UTXO used to create the vault (txid:vout)
+ * @returns 64-character hex string (32 bytes)
+ */
+export async function generateVaultIdAsync(fundingUtxo: string): Promise<string> {
+  return sha256(`vault:${fundingUtxo}`);
 }
 
 /**

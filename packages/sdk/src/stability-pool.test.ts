@@ -93,14 +93,15 @@ describe('StabilityPoolService', () => {
       expect(spell.outs).toHaveLength(2);
 
       // Verify input
-      expect(spell.ins[0].utxo).toBe('abc123:0');
-      expect(spell.ins[0].charms.$01).toBe(60000000000); // zkUSD input
+      expect(spell.ins[0]!.utxo).toBe('abc123:0');
+      expect(spell.ins[0]!.charms!.$01).toBe(60000000000); // zkUSD input
 
       // Verify deposit receipt output
-      expect(spell.outs[0].address).toBe('tb1qdepositor');
-      expect(spell.outs[0].charms.$00).toBeDefined();
-      expect(spell.outs[0].charms.$00.deposit).toBe(50000000000);
-      expect(spell.outs[0].charms.$00.deposit_time).toBe(115000);
+      expect(spell.outs[0]!.address).toBe('tb1qdepositor');
+      expect(spell.outs[0]!.charms!.$00).toBeDefined();
+      const depositCharm = spell.outs[0]!.charms!.$00 as { deposit?: number; deposit_time?: number };
+      expect(depositCharm.deposit).toBe(50000000000);
+      expect(depositCharm.deposit_time).toBe(115000);
     });
 
     it('should handle existing deposit (top-up)', async () => {
@@ -124,7 +125,7 @@ describe('StabilityPoolService', () => {
       });
 
       // Verify combined deposit
-      const depositOutput = spell.outs[0].charms.$00;
+      const depositOutput = spell.outs[0]!.charms!.$00 as { deposit?: number; collateral_gain?: number };
       expect(depositOutput.deposit).toBe(30000000000); // 100 + 200 = 300 zkUSD
       expect(depositOutput.collateral_gain).toBe(5000000); // Preserved gains
     });
@@ -154,12 +155,13 @@ describe('StabilityPoolService', () => {
       expect(spell.ins).toHaveLength(1);
 
       // Verify input includes deposit state
-      expect(spell.ins[0].utxo).toBe('deposit123:0');
-      expect(spell.ins[0].charms.$00.deposit).toBe(50000000000);
+      expect(spell.ins[0]!.utxo).toBe('deposit123:0');
+      const inputCharm = spell.ins[0]!.charms!.$00 as { deposit?: number };
+      expect(inputCharm.deposit).toBe(50000000000);
 
       // Should have zkUSD output and collateral gains output
-      const zkusdOutput = spell.outs.find((o) => o.charms.$01 !== undefined);
-      expect(zkusdOutput?.charms.$01).toBe(50000000000); // Full deposit returned
+      const zkusdOutput = spell.outs.find((o) => o.charms?.$01 !== undefined);
+      expect(zkusdOutput?.charms?.$01).toBe(50000000000); // Full deposit returned
     });
 
     it('should generate partial withdrawal spell', async () => {
@@ -182,12 +184,13 @@ describe('StabilityPoolService', () => {
       });
 
       // Should have remaining deposit output
-      const depositOutput = spell.outs.find((o) => o.charms.$00 !== undefined);
-      expect(depositOutput?.charms.$00.deposit).toBe(70000000000); // 700 remaining
+      const depositOutput = spell.outs.find((o) => o.charms?.$00 !== undefined);
+      const remainingDeposit = depositOutput?.charms?.$00 as { deposit?: number } | undefined;
+      expect(remainingDeposit?.deposit).toBe(70000000000); // 700 remaining
 
       // And withdrawn zkUSD output
-      const zkusdOutput = spell.outs.find((o) => o.charms.$01 !== undefined);
-      expect(zkusdOutput?.charms.$01).toBe(30000000000); // 300 withdrawn
+      const zkusdOutput = spell.outs.find((o) => o.charms?.$01 !== undefined);
+      expect(zkusdOutput?.charms?.$01).toBe(30000000000); // 300 withdrawn
     });
   });
 
@@ -214,12 +217,13 @@ describe('StabilityPoolService', () => {
       expect(spell.ins).toHaveLength(1);
 
       // Input should have deposit with gains
-      expect(spell.ins[0].charms.$00.collateral_gain).toBe(25000000);
+      const claimInputCharm = spell.ins[0]!.charms!.$00 as { collateral_gain?: number };
+      expect(claimInputCharm.collateral_gain).toBe(25000000);
 
       // Output should have deposit with zeroed gains
-      const depositOutput = spell.outs[0].charms.$00;
-      expect(depositOutput.deposit).toBe(50000000000); // Deposit preserved
-      expect(depositOutput.collateral_gain).toBe(0); // Gains claimed (zeroed)
+      const claimDepositOutput = spell.outs[0]!.charms!.$00 as { deposit?: number; collateral_gain?: number };
+      expect(claimDepositOutput.deposit).toBe(50000000000); // Deposit preserved
+      expect(claimDepositOutput.collateral_gain).toBe(0); // Gains claimed (zeroed)
 
       // Should have collateral output
       expect(spell.outs).toHaveLength(2);

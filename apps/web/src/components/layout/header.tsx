@@ -11,10 +11,7 @@ export function Header() {
   const { data: priceData, isLoading: priceLoading } = usePrice();
 
   return (
-    <header
-      role="banner"
-      className="sticky top-0 z-50 border-b border-zinc-800 bg-zinc-950/80 backdrop-blur-md"
-    >
+    <header className="sticky top-0 z-50 border-b border-zinc-800 bg-zinc-950/80 backdrop-blur-md">
       <DemoModeBanner />
       <nav aria-label="Main navigation" className="container mx-auto px-4">
         <div className="flex items-center justify-between h-16">
@@ -35,10 +32,22 @@ export function Header() {
           {/* Center: Price + Nav */}
           <div className="hidden md:flex items-center gap-4">
             <Link
+              href="/stability-pool"
+              className="text-sm text-zinc-400 hover:text-white transition-colors"
+            >
+              Stability Pool
+            </Link>
+            <Link
               href="/explorer"
               className="text-sm text-zinc-400 hover:text-white transition-colors"
             >
               Explorer
+            </Link>
+            <Link
+              href="/testnet"
+              className="text-sm text-amber-400 hover:text-amber-300 transition-colors font-medium"
+            >
+              Rewards
             </Link>
             <div className="w-px h-4 bg-zinc-800" />
             <div className="flex items-center gap-2 text-sm">
@@ -60,14 +69,29 @@ export function Header() {
           <div className="flex items-center gap-3">
             {/* Mobile nav + price */}
             <Link
+              href="/stability-pool"
+              className="md:hidden text-xs text-zinc-400 hover:text-white transition-colors"
+            >
+              Pool
+            </Link>
+            <Link
               href="/explorer"
               className="md:hidden text-xs text-zinc-400 hover:text-white transition-colors"
             >
               Explorer
             </Link>
+            <Link
+              href="/testnet"
+              className="md:hidden text-xs text-amber-400 hover:text-amber-300 transition-colors font-medium"
+            >
+              Rewards
+            </Link>
             <div className="md:hidden text-sm" aria-label="BTC Price">
               {priceData && (
-                <span className="font-mono text-zinc-400" title={`BTC Price: ${formatUSD(priceData.price)}`}>
+                <span
+                  className="font-mono text-zinc-400"
+                  title={`BTC Price: ${formatUSD(priceData.price)}`}
+                >
                   ${Math.round(priceData.price).toLocaleString()}
                 </span>
               )}

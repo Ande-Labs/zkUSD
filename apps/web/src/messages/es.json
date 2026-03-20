@@ -1,0 +1,196 @@
+{
+  "common": {
+    "loading": "Cargando...",
+    "error": "Error",
+    "success": "Exito",
+    "cancel": "Cancelar",
+    "confirm": "Confirmar",
+    "close": "Cerrar",
+    "tryAgain": "Intentar de nuevo",
+    "refreshPage": "Recargar pagina",
+    "processing": "Procesando...",
+    "balance": "Saldo",
+    "available": "Disponible",
+    "max": "MAX",
+    "min": "MIN",
+    "amount": "Monto",
+    "save": "Guardar",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "view": "Ver",
+    "copy": "Copiar",
+    "copied": "Copiado!"
+  },
+  "navigation": {
+    "home": "Inicio",
+    "explorer": "Explorador",
+    "docs": "Documentacion",
+    "github": "GitHub"
+  },
+  "wallet": {
+    "connect": "Conectar",
+    "connectWallet": "Conectar Billetera",
+    "connecting": "Conectando...",
+    "disconnect": "Desconectar",
+    "connected": "Conectado",
+    "copyAddress": "Copiar Direccion",
+    "viewOnExplorer": "Ver en Explorador",
+    "addressCopied": "Direccion copiada al portapapeles",
+    "walletMenu": "Menu de billetera: {address}, Saldo: {balance}"
+  },
+  "vault": {
+    "openVault": "Abrir Boveda",
+    "closeVault": "Cerrar Boveda",
+    "adjustVault": "Ajustar Boveda",
+    "manageVault": "Administrar",
+    "collateral": "Colateral",
+    "collateralBtc": "Colateral (BTC)",
+    "debt": "Deuda",
+    "totalDebt": "Deuda Total",
+    "icr": "Ratio de Colateralizacion",
+    "currentIcr": "ICR Actual",
+    "newIcr": "Nuevo ICR",
+    "liquidationPrice": "Precio de Liquidacion",
+    "openingFee": "Comision de Apertura (1%)",
+    "interestRate": "Tasa de Interes",
+    "interestRateApr": "Tasa de Interes (APR)",
+    "accruedInterest": "Interes Acumulado",
+    "borrowZkusd": "Prestar (zkUSD)",
+    "minDebt": "Min",
+    "maxDebt": "Max",
+    "enterAmounts": "Ingresa Montos",
+    "addCollateral": "Agregar Colateral",
+    "removeCollateral": "Retirar Colateral",
+    "borrowMore": "Prestar Mas",
+    "repayDebt": "Pagar Deuda",
+    "confirmAdjustment": "Confirmar Ajuste",
+    "repayDebtFirst": "Paga la Deuda Primero",
+    "vaultId": "Boveda #{id}",
+    "noDebt": "Esta boveda no tiene deuda",
+    "cannotCloseWithDebt": "No se puede cerrar boveda con deuda",
+    "needToRepay": "Necesitas pagar {amount} para cerrar esta boveda. El pago de deuda requiere un indexador de Charms para localizar tus tokens zkUSD.",
+    "readyToClose": "Lista para cerrar",
+    "willRecover": "Esta boveda no tiene deuda. Recuperaras {amount} BTC.",
+    "youWillReceive": "Recibiras",
+    "currentCollateral": "Colateral Actual",
+    "currentDebt": "Deuda Actual",
+    "newCollateral": "Nuevo Colateral",
+    "newDebt": "Nueva Deuda",
+    "afterAdjustment": "Despues del Ajuste",
+    "amountBtc": "Monto (BTC)",
+    "amountZkusd": "Monto (zkUSD)",
+    "maxAdditional": "Max adicional: {amount}",
+    "cannotRemoveMore": "No puedes retirar mas colateral del depositado",
+    "wouldMakeUndercollateralized": "Dejaria la boveda subcolateralizada",
+    "debtRepaymentRequiresIndexer": "El pago de deuda requiere tokens zkUSD (necesita indexador Charms)",
+    "wouldExceedCapacity": "Excederia la capacidad maxima de prestamo",
+    "minimumDebt": "La deuda minima es {amount} zkUSD",
+    "addMoreCollateral": "Agrega mas colateral para prestar minimo {amount} zkUSD",
+    "interestRateInfo": "Tasa mas baja = primero en la fila para redenciones",
+    "interestRateProtection": "Tasas mas altas te protegen de redenciones. Tasas mas bajas significan prestamos mas baratos pero mayor riesgo de redencion."
+  },
+  "vaultStatus": {
+    "buildingSpell": "Construyendo transaccion...",
+    "proving": "Generando prueba ZK...",
+    "signing": "Firma en billetera...",
+    "broadcasting": "Transmitiendo...",
+    "waiting": "Esperando ({time})"
+  },
+  "stabilityPool": {
+    "title": "Pool de Estabilidad",
+    "deposit": "Depositar",
+    "withdraw": "Retirar",
+    "yourPosition": "Tu Posicion",
+    "deposited": "Depositado",
+    "depositAmount": "Monto a Depositar (zkUSD)",
+    "withdrawAmount": "Monto a Retirar (zkUSD)",
+    "totalPoolDeposits": "Depositos Totales del Pool",
+    "liquidationRewards": "Recompensas de Liquidacion",
+    "btcRewards": "Recompensas BTC",
+    "depositZkusd": "Depositar zkUSD",
+    "withdrawZkusd": "Retirar zkUSD",
+    "claim": "Reclamar {amount} BTC",
+    "noActiveDeposit": "Sin deposito activo",
+    "addMore": "Agregar Mas",
+    "info": {
+      "earnBtc": "Gana BTC de bovedas liquidadas proporcionalmente a tu deposito",
+      "depositsMayBeUsed": "Los depositos pueden usarse para absorber deuda durante liquidaciones",
+      "withdrawAnytime": "Retira en cualquier momento con las recompensas acumuladas"
+    },
+    "needZkusd": "Para depositar, necesitas tokens zkUSD. Abre una boveda primero para acunar zkUSD contra tu colateral BTC."
+  },
+  "positions": {
+    "title": "Tus Posiciones",
+    "vaults": "Bovedas",
+    "zkusdTokens": "Tokens zkUSD",
+    "noActivePositions": "Sin posiciones activas",
+    "openVaultOrDeposit": "Abre una boveda para prestar zkUSD o deposita en el Pool de Estabilidad para comenzar a ganar.",
+    "connectToView": "Conecta tu billetera para ver y administrar tus bovedas y depositos.",
+    "trackedLocally": "Las posiciones se rastrean localmente en este navegador. El rastreo completo requiere un indexador de Charms."
+  },
+  "utxo": {
+    "temporarilyReserved": "UTXO Temporalmente Reservado",
+    "reservedInCache": "Tu UTXO esta reservado en la cache del prover. Estara disponible en {time}.",
+    "canWaitOrGetNew": "Puedes esperar a que expire, u obtener nuevo BTC para intentar de nuevo.",
+    "dismissAndTry": "Descartar e intentar con montos diferentes"
+  },
+  "errors": {
+    "somethingWentWrong": "Algo salio mal",
+    "unexpectedError": "Ocurrio un error inesperado. Por favor intenta de nuevo o recarga la pagina.",
+    "transactionCancelled": "Transaccion Cancelada",
+    "userRejected": "La transaccion fue rechazada por el usuario"
+  },
+  "home": {
+    "title": "Stablecoin Nativa de Bitcoin",
+    "subtitle": "Acuna zkUSD depositando BTC como colateral. Impulsado por pruebas de conocimiento cero en Bitcoin via Protocolo Charms.",
+    "howItWorks": "Como Funciona",
+    "steps": {
+      "connect": {
+        "title": "Conectar",
+        "description": "Vincula tu billetera Unisat a Bitcoin Testnet4"
+      },
+      "deposit": {
+        "title": "Depositar",
+        "description": "Agrega BTC como colateral (min 110% ratio)"
+      },
+      "mint": {
+        "title": "Acunar",
+        "description": "Presta stablecoins zkUSD contra tu BTC"
+      },
+      "repay": {
+        "title": "Pagar",
+        "description": "Devuelve zkUSD + comision para desbloquear colateral"
+      }
+    }
+  },
+  "footer": {
+    "protocolParameters": "Parametros del Protocolo",
+    "minCollateralRatio": "Ratio de Colateral Minimo",
+    "criticalRatio": "Ratio Critico",
+    "minDebt": "Deuda Minima",
+    "liquidationBonus": "Bonus de Liquidacion",
+    "resources": "Recursos",
+    "blockExplorer": "Explorador de Bloques",
+    "aboutZkusd": "Acerca de zkUSD",
+    "aboutDescription": "Protocolo de stablecoin nativo de Bitcoin impulsado por pruebas de conocimiento cero. Acuna zkUSD depositando BTC como colateral, sin puentes ni custodios requeridos.",
+    "builtWith": "Construido con Charms en Bitcoin",
+    "allRightsReserved": "Todos los derechos reservados.",
+    "deployedOn": "Desplegado en Bitcoin Testnet4"
+  },
+  "protocol": {
+    "testnet": "Testnet4",
+    "btcPrice": "Precio BTC",
+    "totalCollateral": "Colateral Total",
+    "totalDebt": "Deuda Total",
+    "systemIcr": "ICR del Sistema"
+  },
+  "demo": {
+    "mode": "Modo Demo",
+    "enable": "Activar Modo Demo",
+    "disable": "Desactivar Modo Demo",
+    "banner": "Modo Demo Activo - Las transacciones son simuladas"
+  },
+  "modal": {
+    "close": "Cerrar modal"
+  }
+}

@@ -86,7 +86,8 @@ export function useVaultMetrics(
       const minCollateralSats = BigInt(
         Math.ceil((Number(totalDebt) * PROTOCOL.MCR) / (btcPrice * 10000))
       );
-      maxWithdrawable = collateralSats > minCollateralSats ? collateralSats - minCollateralSats : 0n;
+      maxWithdrawable =
+        collateralSats > minCollateralSats ? collateralSats - minCollateralSats : 0n;
     } else if (totalDebt === 0n && collateralSats > 0n) {
       // No debt means all collateral can be withdrawn
       maxWithdrawable = collateralSats;

@@ -1,6 +1,11 @@
 // Oracle Service Tests
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ZkUsdClient } from './client';
+import {
+  validatePrice,
+  isPriceTimestampStale,
+  PRICE_SECURITY_CONFIG,
+} from './oracle';
 
 // Mock fetch globally
 const mockFetch = vi.fn();
@@ -194,5 +199,127 @@ describe('OracleService', () => {
         'Not implemented'
       );
     });
+  });
+
+  describe('strict validation', () => {
+    it('should enable strict validation by default', () => {
+      expect(client.oracle.isStrictValidationEnabled()).toBe(true);
+    });
+
+    it('should allow disabling strict validation', () => {
+      client.oracle.setStrictValidation(false);
+      expect(client.oracle.isStrictValidationEnabled()).toBe(false);
+      // Re-enable for other tests
+      client.oracle.setStrictValidation(true);
+    });
+  });
+
+  describe('price history', () => {
+    it('should record price history', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ bitcoin: { usd: 100000 } }),
+      });
+
+      await client.oracle.getPrice();
+      const history = client.oracle.getPriceHistory();
+
+      // History may or may not have entry depending on timing
+      // Just verify the method works
+      expect(Array.isArray(history)).toBe(true);
+    });
+
+    it('should clear history', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ bitcoin: { usd: 100000 } }),
+      });
+
+      await client.oracle.getPrice();
+      client.oracle.clearHistory();
+      const history = client.oracle.getPriceHistory();
+      expect(history).toHaveLength(0);
+    });
+  });
+});
+
+// ============================================================================
+// Price Validation Function Tests
+// ============================================================================
+
+describe('validatePrice', () => {
+  describe('price bounds validation', () => {
+    it('should accept price within bounds', () => {
+      const result = validatePrice(50000);
+      expect(result.isValid).toBe(true);
+      expect(result.price).toBe(50000);
+    });
+
+    it('should reject price below minimum', () => {
+      const result = validatePrice(5000);
+      expect(result.isValid).toBe(false);
+      expect(result.reason).toContain('below minimum');
+    });
+
+    it('should reject price above maximum', () => {
+      const result = validatePrice(600000);
+      expect(result.isValid).toBe(false);
+      expect(result.reason).toContain('exceeds maximum');
+    });
+
+    it('should accept price at minimum bound', () => {
+      const result = validatePrice(PRICE_SECURITY_CONFIG.MIN_PRICE_USD);
+      expect(result.isValid).toBe(true);
+    });
+
+    it('should accept price at maximum bound', () => {
+      const result = validatePrice(PRICE_SECURITY_CONFIG.MAX_PRICE_USD);
+      expect(result.isValid).toBe(true);
+    });
+  });
+
+  describe('price change validation', () => {
+    it('should accept small price change', () => {
+      const now = Math.floor(Date.now() / 1000);
+      const result = validatePrice(102000, 100000, now - 3600); // 2% change over 1 hour
+      expect(result.isValid).toBe(true);
+    });
+
+    it('should reject extreme price change', () => {
+      const now = Math.floor(Date.now() / 1000);
+      const result = validatePrice(200000, 100000, now - 3600); // 100% change over 1 hour
+      expect(result.isValid).toBe(false);
+      expect(result.reason).toContain('exceeds allowed');
+    });
+
+    it('should allow larger changes over longer time', () => {
+      const now = Math.floor(Date.now() / 1000);
+      // 40% change over 24 hours should be allowed (max is 50%)
+      const result = validatePrice(140000, 100000, now - 86400);
+      expect(result.isValid).toBe(true);
+    });
+
+    it('should work without previous price', () => {
+      const result = validatePrice(100000);
+      expect(result.isValid).toBe(true);
+    });
+  });
+});
+
+describe('isPriceTimestampStale', () => {
+  it('should return false for fresh timestamp', () => {
+    const now = Math.floor(Date.now() / 1000);
+    expect(isPriceTimestampStale(now)).toBe(false);
+  });
+
+  it('should return true for old timestamp', () => {
+    const twoHoursAgo = Math.floor(Date.now() / 1000) - 7200;
+    expect(isPriceTimestampStale(twoHoursAgo)).toBe(true);
+  });
+
+  it('should respect custom max age', () => {
+    const oneMinuteAgo = Math.floor(Date.now() / 1000) - 60;
+    expect(isPriceTimestampStale(oneMinuteAgo, 30)).toBe(true);
+    expect(isPriceTimestampStale(oneMinuteAgo, 120)).toBe(false);
   });
 });

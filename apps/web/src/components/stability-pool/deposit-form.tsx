@@ -3,30 +3,27 @@
 import { Button, Input, MaxButton, Skeleton } from '@/components/ui';
 import {
   useStabilityPoolClaimGains,
-  useStabilityPoolDeposit,
-  useStabilityPoolState,
-  useStabilityPoolWithdraw,
-  useUserDeposit,
-  useStabilityPoolStateDemo,
-  useUserDepositDemo,
-  useStabilityPoolDepositDemo,
-  useStabilityPoolWithdrawDemo,
   useStabilityPoolClaimGainsDemo,
+  useStabilityPoolDeposit,
+  useStabilityPoolDepositDemo,
+  useStabilityPoolState,
+  useStabilityPoolStateDemo,
+  useStabilityPoolWithdraw,
+  useStabilityPoolWithdrawDemo,
+  useUserDeposit,
+  useUserDepositDemo,
 } from '@/features/stability-pool';
-import { isDemoMode } from '@/lib/services';
+import { useDemoMode } from '@/hooks';
 import { formatBTC, formatZkUSD } from '@/lib/utils';
 import { useWallet } from '@/stores/wallet';
 import { motion } from 'framer-motion';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 export function StabilityPoolForm() {
   const { isConnected, connect } = useWallet();
 
   // Demo mode detection
-  const [isDemo, setIsDemo] = useState(false);
-  useEffect(() => {
-    setIsDemo(isDemoMode());
-  }, []);
+  const { isDemoMode: isDemo } = useDemoMode();
 
   // Call both hooks (React requires unconditional hook calls)
   const realPoolState = useStabilityPoolState();
@@ -42,7 +39,9 @@ export function StabilityPoolForm() {
 
   // Select appropriate hooks based on demo mode
   const { data: poolState, isLoading: poolLoading } = isDemo ? demoPoolState : realPoolState;
-  const { data: userDeposit, isLoading: depositLoading } = isDemo ? demoUserDeposit : realUserDeposit;
+  const { data: userDeposit, isLoading: depositLoading } = isDemo
+    ? demoUserDeposit
+    : realUserDeposit;
   const { deposit, isLoading: depositingLoading } = isDemo ? demoDeposit : realDeposit;
   const { withdraw, isLoading: withdrawingLoading } = isDemo ? demoWithdraw : realWithdraw;
   const { claimGains, isLoading: claimingLoading } = isDemo ? demoClaim : realClaim;
@@ -52,7 +51,7 @@ export function StabilityPoolForm() {
 
   const amountRaw = useMemo(() => {
     const parsed = Number.parseFloat(amountInput);
-    if (isNaN(parsed) || parsed <= 0) return 0n;
+    if (Number.isNaN(parsed) || parsed <= 0) return 0n;
     return BigInt(Math.floor(parsed * 1e8));
   }, [amountInput]);
 
@@ -71,7 +70,7 @@ export function StabilityPoolForm() {
         await withdraw(amountRaw);
       }
       setAmountInput('');
-    } catch (error) {
+    } catch (_error) {
       // Error handled in hooks
     }
   }, [isConnected, connect, mode, amountRaw, deposit, withdraw]);
@@ -100,18 +99,22 @@ export function StabilityPoolForm() {
   return (
     <div className="space-y-6">
       {/* Mode Toggle */}
-      <div className="flex rounded-lg bg-zinc-800 p-1">
+      <div className="flex rounded-lg bg-zinc-800 p-1" role="group" aria-label="Stability pool action">
         <button
+          type="button"
+          aria-pressed={mode === 'deposit'}
           onClick={() => setMode('deposit')}
-          className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
+          className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
             mode === 'deposit' ? 'bg-amber-500 text-black' : 'text-zinc-400 hover:text-white'
           }`}
         >
           Deposit
         </button>
         <button
+          type="button"
+          aria-pressed={mode === 'withdraw'}
           onClick={() => setMode('withdraw')}
-          className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
+          className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
             mode === 'withdraw' ? 'bg-amber-500 text-black' : 'text-zinc-400 hover:text-white'
           }`}
         >
@@ -183,7 +186,7 @@ export function StabilityPoolForm() {
       {/* Amount Input */}
       <div>
         <div className="flex justify-between items-center mb-2">
-          <label className="text-sm text-zinc-400">
+          <label htmlFor="stability-pool-amount" className="text-sm text-zinc-400">
             {mode === 'deposit' ? 'Deposit Amount (zkUSD)' : 'Withdraw Amount (zkUSD)'}
           </label>
           {mode === 'withdraw' && userDeposit && (

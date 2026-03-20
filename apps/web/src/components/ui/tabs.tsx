@@ -47,11 +47,18 @@ export function Tabs({ defaultValue, children, className, onChange }: TabsProps)
 export interface TabsListProps {
   children: ReactNode;
   className?: string;
+  'aria-label'?: string;
 }
 
-export function TabsList({ children, className }: TabsListProps) {
+export function TabsList({ children, className, 'aria-label': ariaLabel }: TabsListProps) {
   return (
-    <div className={cn('flex border-b border-zinc-800 bg-zinc-900/50', className)}>{children}</div>
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className={cn('flex border-b border-zinc-800 bg-zinc-900/50', className)}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -61,19 +68,27 @@ export interface TabsTriggerProps {
   children: ReactNode;
   className?: string;
   disabled?: boolean;
+  id?: string;
 }
 
-export function TabsTrigger({ value, children, className, disabled }: TabsTriggerProps) {
+export function TabsTrigger({ value, children, className, disabled, id }: TabsTriggerProps) {
   const { activeTab, setActiveTab } = useTabsContext();
   const isActive = activeTab === value;
+  const tabId = id || `tab-${value}`;
+  const panelId = `tabpanel-${value}`;
 
   return (
     <button
       type="button"
+      role="tab"
+      id={tabId}
+      aria-selected={isActive}
+      aria-controls={panelId}
+      tabIndex={isActive ? 0 : -1}
       onClick={() => !disabled && setActiveTab(value)}
       disabled={disabled}
       className={cn(
-        'relative flex-1 px-4 py-3 text-sm font-medium transition-colors',
+        'relative flex-1 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-inset',
         isActive ? 'text-amber-400' : 'text-zinc-400 hover:text-white',
         disabled && 'opacity-50 cursor-not-allowed',
         className
@@ -101,6 +116,8 @@ export interface TabsContentProps {
 
 export function TabsContent({ value, children, className }: TabsContentProps) {
   const { activeTab } = useTabsContext();
+  const tabId = `tab-${value}`;
+  const panelId = `tabpanel-${value}`;
 
   if (activeTab !== value) {
     return null;
@@ -108,6 +125,10 @@ export function TabsContent({ value, children, className }: TabsContentProps) {
 
   return (
     <motion.div
+      role="tabpanel"
+      id={panelId}
+      aria-labelledby={tabId}
+      tabIndex={0}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10 }}

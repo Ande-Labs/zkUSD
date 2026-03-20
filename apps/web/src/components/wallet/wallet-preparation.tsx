@@ -191,7 +191,7 @@ export function WalletPreparation({ requiredCollateral, onReady, onSkip }: Walle
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
-              aria-label="Check mark"
+              aria-hidden="true"
             >
               <path
                 strokeLinecap="round"
@@ -228,7 +228,7 @@ export function WalletPreparation({ requiredCollateral, onReady, onSkip }: Walle
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
-              aria-label="Wallet preparation"
+              aria-hidden="true"
             >
               <path
                 strokeLinecap="round"
@@ -302,7 +302,7 @@ export function WalletPreparation({ requiredCollateral, onReady, onSkip }: Walle
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
-            aria-label="Insufficient funds warning"
+            aria-hidden="true"
           >
             <path
               strokeLinecap="round"
