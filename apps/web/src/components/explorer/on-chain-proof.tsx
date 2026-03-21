@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, Tooltip } from '@/components/ui';
-import { EXPLORER_BASE_URL, FIRST_MINT_TX } from '@/features/explorer';
+import { EXPLORER_BASE_URL, FIRST_MINT_TX, SECOND_MINT_TX } from '@/features/explorer';
 import { getTxUrl } from '@/lib/sdk';
 import { truncateTxId } from '@/lib/utils';
 import { TESTNET4_CONFIG } from '@zkusd/config';
@@ -10,9 +10,15 @@ import { useCallback, useState } from 'react';
 
 const TOKEN_APP_ID = TESTNET4_CONFIG.contracts.zkusdToken.appId;
 const TOKEN_VK = TESTNET4_CONFIG.contracts.zkusdToken.vk;
+const TOKEN_STATE_UTXO = TESTNET4_CONFIG.contracts.zkusdToken.stateUtxo;
+const VM_STATE_UTXO = TESTNET4_CONFIG.contracts.vaultManager.stateUtxo;
 const TOKEN_SUPPLY = TESTNET4_CONFIG.protocolState
   ? (TESTNET4_CONFIG.protocolState.tokenTotalSupply / 1e8).toFixed(0)
   : '0';
+const TOTAL_COLLATERAL = TESTNET4_CONFIG.protocolState
+  ? (TESTNET4_CONFIG.protocolState.totalCollateral / 1e8).toFixed(4)
+  : '0';
+const ACTIVE_VAULTS = TESTNET4_CONFIG.protocolState?.activeVaultCount ?? 0;
 
 /**
  * Spell TX output structure for mint transactions.
@@ -105,6 +111,71 @@ export function OnChainProof() {
       transition={{ duration: 0.4, delay: 0.1 }}
       className="space-y-6"
     >
+      {/* Live zkUSD - Hero Section */}
+      <div className="bg-gradient-to-br from-amber-500/10 to-orange-500/5 border border-amber-500/20 rounded-xl p-6">
+        <div className="flex items-center gap-2 mb-4">
+          <div className="w-3 h-3 rounded-full bg-green-500 animate-pulse" />
+          <h3 className="text-lg font-bold text-white">zkUSD is Live on Bitcoin</h3>
+        </div>
+
+        <div className="grid grid-cols-3 gap-4 mb-5">
+          <div className="text-center">
+            <p className="text-2xl font-bold text-amber-400 font-mono">{TOKEN_SUPPLY}</p>
+            <p className="text-xs text-zinc-400">zkUSD Minted</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-white font-mono">{TOTAL_COLLATERAL}</p>
+            <p className="text-xs text-zinc-400">BTC Locked</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-white font-mono">{ACTIVE_VAULTS}</p>
+            <p className="text-xs text-zinc-400">Active Vaults</p>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs text-zinc-400 font-medium uppercase tracking-wide">Verify on Bitcoin Testnet4:</p>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={getTxUrl(FIRST_MINT_TX)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-3 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded-lg text-sm text-white transition-colors"
+            >
+              <span className="w-2 h-2 rounded-full bg-green-500" />
+              First Mint TX
+              <svg className="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+            </a>
+            <a
+              href={getTxUrl(SECOND_MINT_TX)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-3 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded-lg text-sm text-white transition-colors"
+            >
+              <span className="w-2 h-2 rounded-full bg-green-500" />
+              Second Mint TX
+              <svg className="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+            </a>
+            <a
+              href={`${EXPLORER_BASE_URL}/tx/${TOKEN_STATE_UTXO.split(':')[0]}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-lg text-sm text-amber-400 transition-colors"
+            >
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
+              Token State UTXO
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
       {/* Token Identity */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5">
         <h3 className="text-sm font-semibold text-white mb-1">How to Identify zkUSD On-Chain</h3>
