@@ -8,7 +8,7 @@
 
 import { isDemoMode } from '@/lib/services/demo-service';
 import { type TrackedVault, useVaultsStore } from '@/stores/vaults';
-import { useWallet } from '@/stores/wallet';
+import { useWalletConnection } from '@/stores/wallet';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -64,7 +64,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 export function useAdjustVaultDemo() {
-  const { isConnected } = useWallet();
+  const { isConnected } = useWalletConnection();
   const updateVault = useVaultsStore((s) => s.updateVault);
   const [status, setStatus] = useState<AdjustStatus>('idle');
   const [error, setError] = useState<string | null>(null);

@@ -189,19 +189,24 @@ export function useVaults() {
 
 /**
  * Select vaults filtered by owner.
- * More efficient than filtering in component.
+ * Uses useShallow to prevent unnecessary re-renders when array content hasn't changed.
  */
 export function useVaultsByOwner(owner: string | null | undefined) {
-  return useVaultsStore((state) =>
-    owner ? state.vaults.filter((v) => v.owner === owner) : []
+  return useVaultsStore(
+    useShallow((state) =>
+      owner ? state.vaults.filter((v) => v.owner === owner && v.status === 'active') : []
+    )
   );
 }
 
 /**
  * Select only active vaults.
+ * Uses useShallow to prevent unnecessary re-renders.
  */
 export function useActiveVaults() {
-  return useVaultsStore((state) => state.vaults.filter((v) => v.status === 'active'));
+  return useVaultsStore(
+    useShallow((state) => state.vaults.filter((v) => v.status === 'active'))
+  );
 }
 
 /**

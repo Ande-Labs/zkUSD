@@ -7,8 +7,8 @@
  */
 
 import { isDemoMode } from '@/lib/services/demo-service';
-import { type TrackedVault, useVaultsStore } from '@/stores/vaults';
-import { useWallet } from '@/stores/wallet';
+import { type TrackedVault, useVaultActions } from '@/stores/vaults';
+import { useWalletConnection } from '@/stores/wallet';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -57,8 +57,8 @@ function sleep(ms: number): Promise<void> {
 }
 
 export function useCloseVaultDemo() {
-  const { isConnected } = useWallet();
-  const { updateVault, removeVault } = useVaultsStore();
+  const { isConnected } = useWalletConnection();
+  const { updateVault } = useVaultActions();
   const [status, setStatus] = useState<CloseStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CloseVaultDemoResult | null>(null);
