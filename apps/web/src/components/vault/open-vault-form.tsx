@@ -2,6 +2,8 @@
 
 import { Button, ICRBadge, Input, MaxButton } from '@/components/ui';
 import { InterestRateSelector } from '@/components/vault/interest-rate-selector';
+import { TransactionPreview } from '@/components/vault/transaction-preview';
+import { TransactionStatus, type TransactionStage } from '@/components/vault/transaction-status';
 import { UtxoStatus, WalletPreparation } from '@/components/wallet';
 import { useOpenVault, useOpenVaultDemo, useVaultMetrics } from '@/features/vault';
 import { useDemoMode, usePrice } from '@/hooks';
@@ -39,6 +41,25 @@ export function OpenVaultForm() {
   // Show preparation view instead of error
   const [showPreparation, setShowPreparation] = useState(false);
   const [preparationCollateral, setPreparationCollateral] = useState(0);
+
+  // Professional UX modals
+  const [showPreview, setShowPreview] = useState(false);
+  const [showTxStatus, setShowTxStatus] = useState(false);
+  const [txId, setTxId] = useState<string | undefined>();
+  const [txError, setTxError] = useState<string | undefined>();
+
+  // Map hook status to TransactionStage
+  const txStage = useMemo((): TransactionStage => {
+    if (status === 'idle') return 'idle';
+    if (status === 'selecting') return 'building';
+    if (status === 'building') return 'building';
+    if (status === 'proving') return 'proving';
+    if (status === 'signing') return 'signing';
+    if (status === 'broadcasting') return 'broadcasting';
+    if (status === 'success') return 'confirmed';
+    if (status === 'error') return 'error';
+    return 'idle';
+  }, [status]);
 
   // Parse UTXO_SPLIT_REQUIRED error and show preparation
   useEffect(() => {
@@ -125,8 +146,8 @@ export function OpenVaultForm() {
     reset();
   }, [reset]);
 
-  // Handle form submission
-  const handleSubmit = useCallback(async () => {
+  // Handle form submission - show preview first
+  const handleSubmit = useCallback(() => {
     if (!isConnected) {
       connect();
       return;
@@ -134,20 +155,54 @@ export function OpenVaultForm() {
 
     if (!metrics.isValid) return;
 
+    // Show preview modal before executing
+    setShowPreview(true);
+  }, [metrics.isValid, isConnected, connect]);
+
+  // Execute transaction after preview confirmation
+  const handleConfirmTransaction = useCallback(async () => {
+    setShowPreview(false);
+    setShowTxStatus(true);
+    setTxError(undefined);
+    setTxId(undefined);
+
     try {
-      await openVault({
+      const result = await openVault({
         collateralSats,
         debtRaw,
         interestRateBps,
       });
 
+      // Set txId from result if available
+      if (result?.spellTxId) {
+        setTxId(result.spellTxId);
+      }
+
       // Clear form on success
       setCollateralInput('');
       setDebtInput('');
-    } catch {
-      // Error handled by hook - UTXO_SPLIT_REQUIRED will trigger the split prompt
+    } catch (err) {
+      // Set error for display in status modal
+      setTxError(err instanceof Error ? err.message : 'Transaction failed');
     }
-  }, [metrics.isValid, isConnected, connect, openVault, collateralSats, debtRaw, interestRateBps]);
+  }, [openVault, collateralSats, debtRaw, interestRateBps]);
+
+  // Handle retry from status modal
+  const handleRetry = useCallback(() => {
+    setShowTxStatus(false);
+    setTxError(undefined);
+    reset();
+    // Re-open preview
+    setShowPreview(true);
+  }, [reset]);
+
+  // Handle close status modal
+  const handleCloseStatus = useCallback(() => {
+    setShowTxStatus(false);
+    setTxError(undefined);
+    setTxId(undefined);
+    reset();
+  }, [reset]);
 
   // Calculate USD values for display (memoized)
   const collateralUSD = useMemo(
@@ -399,6 +454,34 @@ export function OpenVaultForm() {
       >
         {buttonText}
       </Button>
+
+      {/* Transaction Preview Modal */}
+      <TransactionPreview
+        isOpen={showPreview}
+        onClose={() => setShowPreview(false)}
+        onConfirm={handleConfirmTransaction}
+        operation={{
+          type: 'open_vault',
+          collateral: collateralSats,
+          debt: debtRaw,
+          fee: metrics.fee,
+          icr: metrics.icr,
+          liquidationPrice: metrics.liquidationPrice,
+          interestRateBps,
+        }}
+        isLoading={false}
+      />
+
+      {/* Transaction Status Modal */}
+      <TransactionStatus
+        isOpen={showTxStatus}
+        onClose={handleCloseStatus}
+        stage={txStage}
+        progress={progress}
+        txId={txId}
+        error={txError}
+        onRetry={handleRetry}
+      />
     </div>
   );
 }
