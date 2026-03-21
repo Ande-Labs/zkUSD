@@ -1,4 +1,9 @@
-import { TESTNET4_CONFIG, TESTNET4_FIRST_MINT_TX, TESTNET4_SET_MINTER_TX } from '@zkusd/config';
+import {
+  TESTNET4_CONFIG,
+  TESTNET4_FIRST_MINT_TX,
+  TESTNET4_SECOND_MINT_TX,
+  TESTNET4_SET_MINTER_TX,
+} from '@zkusd/config';
 import type { ExplorerContract, ExplorerTx } from './types';
 
 /** Protocol output address for state UTXOs */
@@ -54,6 +59,9 @@ export const EXPLORER_CONTRACTS: ExplorerContract[] = [
   },
 ];
 
+/** Second successful mint TX */
+export const SECOND_MINT_TX = TESTNET4_SECOND_MINT_TX;
+
 /** Known protocol transactions in chronological order */
 export const PROTOCOL_TRANSACTIONS: ExplorerTx[] = [
   {
@@ -84,6 +92,15 @@ export const PROTOCOL_TRANSACTIONS: ExplorerTx[] = [
   {
     txid: FIRST_MINT_TX,
     type: 'mint',
-    label: 'First zkUSD Mint',
+    label: 'First zkUSD Mint (Vault #1)',
+    collateralSats: 500_000, // 0.005 BTC
+    zkusdMinted: 1_000_000_000n, // 10 zkUSD
+  },
+  {
+    txid: SECOND_MINT_TX,
+    type: 'mint',
+    label: 'Second zkUSD Mint (Vault #2)',
+    collateralSats: 500_000, // 0.005 BTC
+    zkusdMinted: 1_000_000_000n, // 10 zkUSD
   },
 ];

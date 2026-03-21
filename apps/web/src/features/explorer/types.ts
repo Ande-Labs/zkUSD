@@ -66,4 +66,8 @@ export interface ExplorerTx {
   txid: string;
   type: 'deploy' | 'set-minter' | 'mint';
   label: string;
+  /** Collateral in satoshis (for mint transactions) */
+  collateralSats?: number;
+  /** zkUSD minted in base units (for mint transactions) */
+  zkusdMinted?: bigint;
 }

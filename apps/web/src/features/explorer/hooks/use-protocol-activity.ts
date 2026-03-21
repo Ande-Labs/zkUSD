@@ -26,8 +26,12 @@ export function useProtocolActivity() {
   const txsToFetch = useMemo<TxToFetch[]>(() => {
     const knownTxids = new Set(PROTOCOL_TRANSACTIONS.map((t) => t.txid));
     const list: TxToFetch[] = PROTOCOL_TRANSACTIONS.map((t) => ({
-      ...t,
+      txid: t.txid,
+      type: t.type,
+      label: t.label,
       source: 'protocol' as const,
+      collateralSats: t.collateralSats,
+      zkusdMinted: t.zkusdMinted,
     }));
 
     // Add user vault transactions (not already in known list)
